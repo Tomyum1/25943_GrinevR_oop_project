@@ -13,7 +13,10 @@ else()
     add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
 
-add_library(rental_library STATIC src/equipment.cpp)
+add_library(rental_library STATIC
+    src/equipment.cpp
+    src/bicycle.cpp
+    src/skis.cpp)
 target_include_directories(rental_library PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 
 add_executable(rental_app src/main.cpp)

@@ -13,9 +13,10 @@ private:
     static std::string normalizeName(const std::string& name);
     static double normalizePrice(double pricePerDay);
     void normalize();
+    double basePrice(int days) const;
 
 protected:
-    double basePrice(int days) const;
+    double priceWithDiscount(int days, int discountDays, double discount) const;
 
 public:
     Equipment(const std::string& id, const std::string& name, double pricePerDay);

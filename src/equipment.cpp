@@ -46,6 +46,11 @@ double Equipment::basePrice(int days) const {
     return pricePerDay_ * days;
 }
 
+double Equipment::priceWithDiscount(int days, int discountDays, double discount) const {
+    const double price = basePrice(days);
+    return days >= discountDays ? price * discount : price;
+}
+
 void Equipment::print() const {
     std::cout << "---------- EQUIPMENT ----------\n";
     std::cout << "ID: " << id_ << "\nName: " << name_ << "\nType: " << getType() << '\n';

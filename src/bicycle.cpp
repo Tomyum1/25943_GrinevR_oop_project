@@ -16,6 +16,5 @@ void Bicycle::setFrameSize(int frameSize) { frameSize_ = normalizeFrameSize(fram
 std::string Bicycle::getType() const { return "bicycle"; }
 
 double Bicycle::calculatePrice(int days) const {
-    const double price = basePrice(days);
-    return days >= DISCOUNT_DAYS ? price * DISCOUNT : price;
+    return priceWithDiscount(days, DISCOUNT_DAYS, DISCOUNT);
 }

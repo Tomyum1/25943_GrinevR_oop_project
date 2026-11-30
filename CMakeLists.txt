@@ -16,8 +16,17 @@ endif()
 add_library(rental_library STATIC
     src/equipment.cpp
     src/bicycle.cpp
-    src/skis.cpp)
+    src/skis.cpp
+    src/snowboard.cpp
+    src/skates.cpp)
 target_include_directories(rental_library PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 
 add_executable(rental_app src/main.cpp)
 target_link_libraries(rental_app PRIVATE rental_library)
+
+option(BUILD_TESTS "Build GoogleTest tests" ON)
+if(BUILD_TESTS)
+    include(CTest)
+    enable_testing()
+    add_subdirectory(tests)
+endif()

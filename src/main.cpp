@@ -1,5 +1,7 @@
 #include "bicycle.h"
+#include "skates.h"
 #include "skis.h"
+#include "snowboard.h"
 
 #include <iostream>
 #include <memory>
@@ -15,6 +17,8 @@ int main() {
     inventory.push_back(std::make_unique<Bicycle>("BIKE-002", "Forward Sporting", 500.0, 30));
     inventory.push_back(std::make_unique<Skis>("SKI-001", "Fischer RC4", 800.0, 170));
     inventory.push_back(std::make_unique<Skis>("", "", 700.0, 250));
+    inventory.push_back(std::make_unique<Snowboard>("SNOW-001", "Burton Ripcord", 900.0, 155));
+    inventory.push_back(std::make_unique<Skates>("SKATE-001", "Bauer X-LP", 300.0, 42));
 
     std::cout << "========== INVENTORY ==========\n";
     for (const auto& item : inventory) {
@@ -22,7 +26,7 @@ int main() {
     }
 
     std::cout << "\n========== RENTAL PRICE ==========\n";
-    const int periods[] = {1, 3, 7};
+    const int periods[] = {1, 3, 5, 7};
     for (const auto& item : inventory) {
         std::cout << item->getName() << " (" << item->getType() << "):";
         for (int days : periods) {
@@ -53,4 +57,5 @@ int main() {
 cmake -S . -B build-ninja -G Ninja -DCMAKE_BUILD_TYPE=Debug
 cmake --build build-ninja
 .\build-ninja\bin\rental_app.exe
+ctest --test-dir build-ninja --output-on-failure
 */

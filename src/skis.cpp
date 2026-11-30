@@ -16,6 +16,5 @@ void Skis::setLength(int length) { length_ = normalizeLength(length); }
 std::string Skis::getType() const { return "skis"; }
 
 double Skis::calculatePrice(int days) const {
-    const double price = basePrice(days);
-    return days >= DISCOUNT_DAYS ? price * DISCOUNT : price;
+    return priceWithDiscount(days, DISCOUNT_DAYS, DISCOUNT);
 }

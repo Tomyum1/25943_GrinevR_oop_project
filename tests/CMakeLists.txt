@@ -13,6 +13,9 @@ FetchContent_MakeAvailable(googletest)
 add_executable(
     rental_tests
     test_equipment.cpp
+    test_date.cpp
+    test_client.cpp
+    test_contract.cpp
 )
 
 target_link_libraries(

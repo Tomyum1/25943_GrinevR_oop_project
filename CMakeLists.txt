@@ -21,7 +21,8 @@ add_library(rental_library STATIC
     src/skates.cpp
     src/date.cpp
     src/client.cpp
-    src/rental_contract.cpp)
+    src/rental_contract.cpp
+    src/rental_service.cpp)
 target_include_directories(rental_library PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 
 add_executable(rental_app src/main.cpp)

@@ -1,0 +1,144 @@
+#include "rental_service.h"
+#include "rental_error.h"
+
+#include <utility>
+
+RentalService::RentalService() : nextContractNumber_(0) {
+}
+
+void RentalService::addEquipment(std::unique_ptr<Equipment> equipment) {
+    if (equipment == nullptr) {
+        throw RentalError("Equipment is empty");
+    }
+    for (const auto& item : inventory_) {
+        if (item->getId() == equipment->getId()) {
+            throw RentalError("Equipment " + equipment->getId() + " already exists");
+        }
+    }
+    inventory_.push_back(std::move(equipment));
+}
+
+void RentalService::addClient(const Client& client) {
+    for (const Client& item : clients_) {
+        if (item.getId() == client.getId()) {
+            throw RentalError("Client " + client.getId() + " already exists");
+        }
+        if (item.getPassport() == client.getPassport()) {
+            throw RentalError("Client with passport " + client.getPassport() + " already exists");
+        }
+    }
+    clients_.push_back(client);
+}
+
+Equipment& RentalService::findEquipmentForChange(const std::string& id) {
+    for (auto& item : inventory_) {
+        if (item->getId() == id) {
+            return *item;
+        }
+    }
+    throw RentalError("Equipment " + id + " not found");
+}
+
+const Equipment& RentalService::findEquipment(const std::string& id) const {
+    for (const auto& item : inventory_) {
+        if (item->getId() == id) {
+            return *item;
+        }
+    }
+    throw RentalError("Equipment " + id + " not found");
+}
+
+const Client& RentalService::findClient(const std::string& id) const {
+    for (const Client& client : clients_) {
+        if (client.getId() == id) {
+            return client;
+        }
+    }
+    throw RentalError("Client " + id + " not found");
+}
+
+RentalContract& RentalService::findContractForChange(std::size_t number) {
+    for (RentalContract& contract : contracts_) {
+        if (contract.getNumber() == number) {
+            return contract;
+        }
+    }
+    throw RentalError("Contract #" + std::to_string(number) + " not found");
+}
+
+const RentalContract& RentalService::findContract(std::size_t number) const {
+    for (const RentalContract& contract : contracts_) {
+        if (contract.getNumber() == number) {
+            return contract;
+        }
+    }
+    throw RentalError("Contract #" + std::to_string(number) + " not found");
+}
+
+std::size_t RentalService::rentEquipment(const std::string& clientId, const std::string& equipmentId,
+                                         const Date& startDate, int days) {
+    findClient(clientId);
+    Equipment& equipment = findEquipmentForChange(equipmentId);
+    if (!equipment.isAvailable()) {
+        throw RentalError("Equipment " + equipmentId + " is already rented");
+    }
+
+    const double price = equipment.calculatePrice(days);
+    contracts_.emplace_back(nextContractNumber_ + 1, clientId, equipmentId, startDate, days, price);
+    ++nextContractNumber_;
+    equipment.setAvailable(false);
+    return nextContractNumber_;
+}
+
+double RentalService::returnEquipment(std::size_t number, const Date& returnDate) {
+    RentalContract& contract = findContractForChange(number);
+    if (contract.isClosed()) {
+        throw RentalError("Contract #" + std::to_string(number) + " is already closed");
+    }
+    Equipment& equipment = findEquipmentForChange(contract.getEquipmentId());
+
+    double fine = 0.0;
+    const int delay = contract.overdueDays(returnDate);
+    if (delay > 0) {
+        fine = delay * equipment.getPricePerDay() * LATE_FINE_RATE;
+        if (delay > LONG_DELAY_DAYS) {
+            fine += LONG_DELAY_FINE;
+        }
+    }
+
+    contract.close(returnDate, fine);
+    equipment.setAvailable(true);
+    return fine;
+}
+
+std::vector<std::size_t> RentalService::overdueContracts(const Date& today) const {
+    std::vector<std::size_t> numbers;
+    for (const RentalContract& contract : contracts_) {
+        if (contract.isOverdue(today)) {
+            numbers.push_back(contract.getNumber());
+        }
+    }
+    return numbers;
+}
+
+std::vector<std::size_t> RentalService::clientContracts(const std::string& clientId) const {
+    std::vector<std::size_t> numbers;
+    for (const RentalContract& contract : contracts_) {
+        if (contract.getClientId() == clientId) {
+            numbers.push_back(contract.getNumber());
+        }
+    }
+    return numbers;
+}
+
+double RentalService::totalIncome() const {
+    double income = 0.0;
+    for (const RentalContract& contract : contracts_) {
+        income += contract.getTotal();
+    }
+    return income;
+}
+
+const std::vector<std::unique_ptr<Equipment>>& RentalService::getInventory() const { return inventory_; }
+const std::vector<Client>& RentalService::getClients() const { return clients_; }
+const std::vector<RentalContract>& RentalService::getContracts() const { return contracts_; }

@@ -40,11 +40,9 @@ TEST(EquipmentTest, NonPositivePeriodIsRejected) {
 }
 
 TEST(EquipmentTest, NewEquipmentIsAvailable) {
-    Snowboard snowboard("SNOW-001", "Board", 900.0, 155);
+    const Snowboard snowboard("SNOW-001", "Board", 900.0, 155);
 
     EXPECT_TRUE(snowboard.isAvailable());
-    snowboard.setAvailable(false);
-    EXPECT_FALSE(snowboard.isAvailable());
 }
 
 TEST(BicycleTest, DiscountStartsFromThreeDays) {

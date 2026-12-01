@@ -16,6 +16,7 @@ add_executable(
     test_date.cpp
     test_client.cpp
     test_contract.cpp
+    test_service.cpp
 )
 
 target_link_libraries(

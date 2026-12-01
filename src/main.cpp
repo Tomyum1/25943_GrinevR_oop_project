@@ -1,7 +1,6 @@
 #include "bicycle.h"
-#include "client.h"
-#include "date.h"
-#include "rental_contract.h"
+#include "rental_error.h"
+#include "rental_service.h"
 #include "skates.h"
 #include "skis.h"
 #include "snowboard.h"
@@ -9,60 +8,67 @@
 #include <iostream>
 #include <memory>
 #include <stdexcept>
-#include <vector>
+
+static void printContracts(const RentalService& service) {
+    for (const RentalContract& contract : service.getContracts()) {
+        contract.print();
+    }
+}
 
 int main() {
-    std::vector<std::unique_ptr<Equipment>> inventory;
-    inventory.push_back(std::make_unique<Bicycle>("BIKE-001", "Stels Navigator 500", 600.0, 20));
-    inventory.push_back(std::make_unique<Skis>("SKI-001", "Fischer RC4", 800.0, 170));
-    inventory.push_back(std::make_unique<Snowboard>("SNOW-001", "Burton Ripcord", 900.0, 155));
-    inventory.push_back(std::make_unique<Skates>("SKATE-001", "Bauer X-LP", 300.0, 42));
+    RentalService service;
+    service.addEquipment(std::make_unique<Bicycle>("BIKE-001", "Stels Navigator 500", 600.0, 20));
+    service.addEquipment(std::make_unique<Skis>("SKI-001", "Fischer RC4", 800.0, 170));
+    service.addEquipment(std::make_unique<Snowboard>("SNOW-001", "Burton Ripcord", 900.0, 155));
+    service.addEquipment(std::make_unique<Skates>("SKATE-001", "Bauer X-LP", 300.0, 42));
 
-    std::vector<Client> clients;
-    clients.emplace_back("CL-001", "Ivanov Ivan", "8 (913) 123-45-67", "5012 345678");
-    clients.emplace_back("CL-002", "Petrova Maria", "+7 923 765 43 21", "5015 112233");
+    service.addClient(Client("CL-001", "Ivanov Ivan", "8 (913) 123-45-67", "5012 345678"));
+    service.addClient(Client("CL-002", "Petrova Maria", "+7 923 765 43 21", "5015 112233"));
 
     std::cout << "========== CLIENTS ==========\n";
-    for (const Client& client : clients) {
+    for (const Client& client : service.getClients()) {
         client.print();
     }
 
     std::cout << "\n========== NEW CONTRACTS ==========\n";
     const Date today(1, 12, 2026);
-    std::vector<RentalContract> contracts;
-    contracts.emplace_back(&clients[0], inventory[1].get(), Date(20, 11, 2026), 7);
-    contracts.emplace_back(&clients[1], inventory[0].get(), today, 3);
-    contracts.emplace_back(&clients[1], inventory[3].get(), Date(28, 11, 2026), 5);
-    for (const RentalContract& contract : contracts) {
-        contract.print();
-    }
+    const std::size_t skisContract = service.rentEquipment("CL-001", "SKI-001", Date(20, 11, 2026), 7);
+    service.rentEquipment("CL-002", "BIKE-001", today, 3);
+    const std::size_t skatesContract = service.rentEquipment("CL-002", "SKATE-001", Date(10, 11, 2026), 5);
+    printContracts(service);
 
     std::cout << "\n========== OVERDUE ON " << today.toString() << " ==========\n";
-    for (const RentalContract& contract : contracts) {
-        if (contract.isOverdue(today)) {
-            std::cout << "#" << contract.getNumber() << " " << contract.getClient().getFullName()
-                      << ": " << contract.overdueDays(today) << " d.\n";
-        }
+    for (std::size_t number : service.overdueContracts(today)) {
+        const RentalContract& contract = service.findContract(number);
+        std::cout << "#" << number << " " << service.findClient(contract.getClientId()).getFullName()
+                  << ": " << contract.overdueDays(today) << " d.\n";
     }
 
     std::cout << "\n========== RETURN ==========\n";
-    contracts[0].close();
-    std::cout << inventory[1]->getName() << " available: "
-              << (inventory[1]->isAvailable() ? "yes" : "no") << '\n';
+    std::cout << "Fine #" << skisContract << ": " << service.returnEquipment(skisContract, today) << '\n';
+    std::cout << "Fine #" << skatesContract << ": " << service.returnEquipment(skatesContract, today) << '\n';
+    std::cout << "Fischer RC4 available: "
+              << (service.findEquipment("SKI-001").isAvailable() ? "yes" : "no") << '\n';
+    std::cout << "Total income: " << service.totalIncome() << '\n';
 
     std::cout << "\n========== ERRORS ==========\n";
     try {
-        RentalContract busy(&clients[0], inventory[0].get(), today, 2);
-    } catch (const std::logic_error& error) {
+        service.rentEquipment("CL-001", "BIKE-001", today, 2);
+    } catch (const RentalError& error) {
         std::cout << "Error: " << error.what() << '\n';
     }
     try {
-        Client wrong("CL-003", "Sidorov Petr", "12345", "5012 345678");
-    } catch (const std::invalid_argument& error) {
+        service.rentEquipment("CL-404", "SNOW-001", today, 2);
+    } catch (const RentalError& error) {
         std::cout << "Error: " << error.what() << '\n';
     }
     try {
-        Date wrong(30, 2, 2026);
+        service.returnEquipment(skisContract, today);
+    } catch (const RentalError& error) {
+        std::cout << "Error: " << error.what() << '\n';
+    }
+    try {
+        service.addClient(Client("CL-003", "Sidorov Petr", "12345", "5012 345678"));
     } catch (const std::invalid_argument& error) {
         std::cout << "Error: " << error.what() << '\n';
     }

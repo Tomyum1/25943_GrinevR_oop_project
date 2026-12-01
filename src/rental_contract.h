@@ -1,38 +1,41 @@
 #pragma once
 
-#include "client.h"
 #include "date.h"
-#include "equipment.h"
 
 #include <cstddef>
+#include <string>
 
 class RentalContract {
 private:
-    static std::size_t nextNumber_;
-
     std::size_t number_;
-    Client* client_;
-    Equipment* equipment_;
+    std::string clientId_;
+    std::string equipmentId_;
     Date startDate_;
     int days_;
     double price_;
     bool closed_;
+    Date returnDate_;
+    double fine_;
 
 public:
-    RentalContract(Client* client, Equipment* equipment, const Date& startDate, int days);
+    RentalContract(std::size_t number, const std::string& clientId, const std::string& equipmentId,
+                   const Date& startDate, int days, double price);
 
     std::size_t getNumber() const;
-    const Client& getClient() const;
-    const Equipment& getEquipment() const;
+    const std::string& getClientId() const;
+    const std::string& getEquipmentId() const;
     const Date& getStartDate() const;
     Date getEndDate() const;
     int getDays() const;
     double getPrice() const;
     bool isClosed() const;
+    const Date& getReturnDate() const;
+    double getFine() const;
+    double getTotal() const;
 
     bool isOverdue(const Date& today) const;
     int overdueDays(const Date& today) const;
-    void close();
+    void close(const Date& returnDate, double fine);
 
     void print() const;
 };

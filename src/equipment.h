@@ -3,6 +3,8 @@
 #include <string>
 
 class Equipment {
+    friend class RentalService;
+
 private:
     std::string id_;
     std::string name_;
@@ -14,6 +16,7 @@ private:
     static double normalizePrice(double pricePerDay);
     void normalize();
     double basePrice(int days) const;
+    void setAvailable(bool available);
 
 protected:
     double priceWithDiscount(int days, int discountDays, double discount) const;
@@ -29,7 +32,6 @@ public:
 
     void setName(const std::string& name);
     void setPricePerDay(double pricePerDay);
-    void setAvailable(bool available);
 
     virtual std::string getType() const = 0;
     virtual double calculatePrice(int days) const = 0;

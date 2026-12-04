@@ -1,7 +1,7 @@
 #include "equipment.h"
 
 #include <cmath>
-#include <iostream>
+#include <ostream>
 #include <stdexcept>
 
 std::string Equipment::normalizeId(const std::string& id) {
@@ -51,10 +51,12 @@ double Equipment::priceWithDiscount(int days, int discountDays, double discount)
     return days >= discountDays ? price * discount : price;
 }
 
-void Equipment::print() const {
-    std::cout << "---------- EQUIPMENT ----------\n";
-    std::cout << "ID: " << id_ << "\nName: " << name_ << "\nType: " << getType() << '\n';
-    std::cout << "Price per day: " << pricePerDay_ << '\n';
-    std::cout << "Available: " << (available_ ? "yes" : "no") << '\n';
-    std::cout << "-------------------------------\n";
+std::ostream& operator<<(std::ostream& output, const Equipment& equipment) {
+    output << "---------- EQUIPMENT ----------\n";
+    output << "ID: " << equipment.getId() << "\nName: " << equipment.getName()
+           << "\nType: " << equipment.getType() << '\n';
+    output << "Price per day: " << equipment.getPricePerDay() << '\n';
+    output << "Available: " << (equipment.isAvailable() ? "yes" : "no") << '\n';
+    output << "-------------------------------\n";
+    return output;
 }

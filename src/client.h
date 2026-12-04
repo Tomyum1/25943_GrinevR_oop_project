@@ -1,5 +1,6 @@
 #pragma once
 
+#include <ostream>
 #include <string>
 
 class Client {
@@ -26,6 +27,6 @@ public:
 
     void setFullName(const std::string& fullName);
     void setPhone(const std::string& phone);
-
-    void print() const;
 };
+
+std::ostream& operator<<(std::ostream& output, const Client& client);

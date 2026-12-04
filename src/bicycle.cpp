@@ -18,3 +18,7 @@ std::string Bicycle::getType() const { return "bicycle"; }
 double Bicycle::calculatePrice(int days) const {
     return priceWithDiscount(days, DISCOUNT_DAYS, DISCOUNT);
 }
+
+int Bicycle::getSizeParameter() const {
+    return getFrameSize();
+}

@@ -18,3 +18,7 @@ std::string Skates::getType() const { return "skates"; }
 double Skates::calculatePrice(int days) const {
     return priceWithDiscount(days, DISCOUNT_DAYS, DISCOUNT);
 }
+
+int Skates::getSizeParameter() const {
+    return getBootSize();
+}

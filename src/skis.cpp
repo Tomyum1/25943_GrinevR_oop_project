@@ -18,3 +18,7 @@ std::string Skis::getType() const { return "skis"; }
 double Skis::calculatePrice(int days) const {
     return priceWithDiscount(days, DISCOUNT_DAYS, DISCOUNT);
 }
+
+int Skis::getSizeParameter() const {
+    return getLength();
+}

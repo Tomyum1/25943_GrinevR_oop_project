@@ -1,6 +1,6 @@
 #include "rental_contract.h"
 
-#include <iostream>
+#include <ostream>
 #include <stdexcept>
 
 RentalContract::RentalContract(std::size_t number, const std::string& clientId,
@@ -45,15 +45,16 @@ void RentalContract::close(const Date& returnDate, double fine) {
     closed_ = true;
 }
 
-void RentalContract::print() const {
-    std::cout << "---------- CONTRACT #" << number_ << " ----------\n";
-    std::cout << "Client: " << clientId_ << "\nEquipment: " << equipmentId_ << '\n';
-    std::cout << "From " << startDate_.toString() << " to " << getEndDate().toString()
-              << " (" << days_ << " d.)\n";
-    std::cout << "Price: " << price_ << '\n';
-    if (closed_) {
-        std::cout << "Returned: " << returnDate_.toString() << "\nFine: " << fine_ << '\n';
+std::ostream& operator<<(std::ostream& output, const RentalContract& contract) {
+    output << "---------- CONTRACT #" << contract.getNumber() << " ----------\n";
+    output << "Client: " << contract.getClientId() << "\nEquipment: " << contract.getEquipmentId() << '\n';
+    output << "From " << contract.getStartDate() << " to " << contract.getEndDate()
+           << " (" << contract.getDays() << " d.)\n";
+    output << "Price: " << contract.getPrice() << '\n';
+    if (contract.isClosed()) {
+        output << "Returned: " << contract.getReturnDate() << "\nFine: " << contract.getFine() << '\n';
     }
-    std::cout << "Status: " << (closed_ ? "closed" : "open") << '\n';
-    std::cout << "-----------------------------------\n";
+    output << "Status: " << (contract.isClosed() ? "closed" : "open") << '\n';
+    output << "-----------------------------------\n";
+    return output;
 }

@@ -18,6 +18,7 @@ add_executable(
     test_contract.cpp
     test_fine_policy.cpp
     test_service.cpp
+    test_repository.cpp
 )
 
 target_link_libraries(

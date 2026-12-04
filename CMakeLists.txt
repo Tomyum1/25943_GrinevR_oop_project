@@ -23,7 +23,8 @@ add_library(rental_library STATIC
     src/client.cpp
     src/rental_contract.cpp
     src/fine_policy.cpp
-    src/rental_service.cpp)
+    src/rental_service.cpp
+    src/repository.cpp)
 target_include_directories(rental_library PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 
 add_executable(rental_app src/main.cpp)

@@ -19,4 +19,5 @@ public:
 
     std::string getType() const override;
     double calculatePrice(int days) const override;
+    int getSizeParameter() const override;
 };

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <ostream>
 #include <string>
 
 class Date {
@@ -30,3 +31,5 @@ public:
     bool operator<(const Date& other) const;
     bool operator<=(const Date& other) const;
 };
+
+std::ostream& operator<<(std::ostream& output, const Date& date);

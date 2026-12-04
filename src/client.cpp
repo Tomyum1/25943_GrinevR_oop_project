@@ -1,7 +1,7 @@
 #include "client.h"
 
 #include <cctype>
-#include <iostream>
+#include <ostream>
 #include <stdexcept>
 
 static std::string onlyDigits(const std::string& text) {
@@ -65,9 +65,10 @@ const std::string& Client::getPassport() const { return passport_; }
 void Client::setFullName(const std::string& fullName) { fullName_ = normalizeFullName(fullName); }
 void Client::setPhone(const std::string& phone) { phone_ = normalizePhone(phone); }
 
-void Client::print() const {
-    std::cout << "---------- CLIENT ----------\n";
-    std::cout << "ID: " << id_ << "\nName: " << fullName_ << '\n';
-    std::cout << "Phone: " << phone_ << "\nPassport: " << passport_ << '\n';
-    std::cout << "----------------------------\n";
+std::ostream& operator<<(std::ostream& output, const Client& client) {
+    output << "---------- CLIENT ----------\n";
+    output << "ID: " << client.getId() << "\nName: " << client.getFullName() << '\n';
+    output << "Phone: " << client.getPhone() << "\nPassport: " << client.getPassport() << '\n';
+    output << "----------------------------\n";
+    return output;
 }

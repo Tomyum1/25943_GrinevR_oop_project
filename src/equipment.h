@@ -1,5 +1,6 @@
 #pragma once
 
+#include <ostream>
 #include <string>
 
 class Equipment {
@@ -35,5 +36,7 @@ public:
 
     virtual std::string getType() const = 0;
     virtual double calculatePrice(int days) const = 0;
-    void print() const;
+    virtual int getSizeParameter() const = 0;
 };
+
+std::ostream& operator<<(std::ostream& output, const Equipment& equipment);

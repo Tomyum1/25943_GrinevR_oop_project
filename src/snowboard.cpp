@@ -18,3 +18,7 @@ std::string Snowboard::getType() const { return "snowboard"; }
 double Snowboard::calculatePrice(int days) const {
     return priceWithDiscount(days, DISCOUNT_DAYS, DISCOUNT);
 }
+
+int Snowboard::getSizeParameter() const {
+    return getLength();
+}

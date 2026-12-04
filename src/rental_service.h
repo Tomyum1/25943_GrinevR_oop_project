@@ -37,10 +37,12 @@ public:
                               const Date& startDate, int days);
     double calculateFine(std::size_t number, const Date& returnDate, Damage damage = Damage::None) const;
     double returnEquipment(std::size_t number, const Date& returnDate, Damage damage = Damage::None);
+    void restoreContract(const RentalContract& contract);
 
     std::vector<std::size_t> overdueContracts(const Date& today) const;
     std::vector<std::size_t> clientContracts(const std::string& clientId) const;
     double totalIncome() const;
+    bool isEmpty() const;
 
     const std::vector<std::unique_ptr<Equipment>>& getInventory() const;
     const std::vector<Client>& getClients() const;

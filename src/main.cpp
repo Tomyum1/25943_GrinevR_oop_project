@@ -2,6 +2,7 @@
 #include "fine_policy.h"
 #include "rental_error.h"
 #include "rental_service.h"
+#include "repository.h"
 #include "skates.h"
 #include "skis.h"
 #include "snowboard.h"
@@ -12,7 +13,7 @@
 
 static void printContracts(const RentalService& service) {
     for (const RentalContract& contract : service.getContracts()) {
-        contract.print();
+        std::cout << contract;
     }
 }
 
@@ -31,7 +32,7 @@ int main() {
 
     std::cout << "========== CLIENTS ==========\n";
     for (const Client& client : service.getClients()) {
-        client.print();
+        std::cout << client;
     }
 
     std::cout << "\n========== NEW CONTRACTS ==========\n";
@@ -41,7 +42,7 @@ int main() {
     const std::size_t skatesContract = service.rentEquipment("CL-002", "SKATE-001", Date(10, 11, 2026), 5);
     printContracts(service);
 
-    std::cout << "\n========== OVERDUE ON " << today.toString() << " ==========\n";
+    std::cout << "\n========== OVERDUE ON " << today << " ==========\n";
     for (std::size_t number : service.overdueContracts(today)) {
         const RentalContract& contract = service.findContract(number);
         std::cout << "#" << number << " " << service.findClient(contract.getClientId()).getFullName()
@@ -63,8 +64,9 @@ int main() {
     std::cout << "Total income: " << service.totalIncome() << '\n';
 
     std::cout << "\n========== ERRORS ==========\n";
+    service.rentEquipment("CL-001", "SNOW-001", today, 2);
     try {
-        service.rentEquipment("CL-001", "BIKE-001", today, 2);
+        service.rentEquipment("CL-002", "SNOW-001", today, 2);
     } catch (const RentalError& error) {
         std::cout << "Error: " << error.what() << '\n';
     }
@@ -83,6 +85,19 @@ int main() {
     } catch (const std::invalid_argument& error) {
         std::cout << "Error: " << error.what() << '\n';
     }
+
+    std::cout << "\n========== FILE ==========\n";
+    const Repository repository("rental_data.txt");
+    repository.save(service);
+    std::cout << "Saved to " << repository.getFileName() << '\n';
+
+    RentalService loaded;
+    repository.load(loaded);
+    std::cout << "Loaded: " << loaded.getInventory().size() << " equipment, "
+              << loaded.getClients().size() << " clients, "
+              << loaded.getContracts().size() << " contracts\n";
+    std::cout << "Loaded income: " << loaded.totalIncome() << '\n';
+    std::cout << *loaded.getInventory()[0];
     return 0;
 }
 

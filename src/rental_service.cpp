@@ -121,6 +121,26 @@ double RentalService::returnEquipment(std::size_t number, const Date& returnDate
     return fine;
 }
 
+void RentalService::restoreContract(const RentalContract& contract) {
+    findClient(contract.getClientId());
+    Equipment& equipment = findEquipmentForChange(contract.getEquipmentId());
+    for (const RentalContract& item : contracts_) {
+        if (item.getNumber() == contract.getNumber()) {
+            throw RentalError("Contract #" + std::to_string(contract.getNumber()) + " already exists");
+        }
+    }
+    if (!contract.isClosed()) {
+        if (!equipment.isAvailable()) {
+            throw RentalError("Equipment " + equipment.getId() + " is in two open contracts");
+        }
+        equipment.setAvailable(false);
+    }
+    contracts_.push_back(contract);
+    if (contract.getNumber() > nextContractNumber_) {
+        nextContractNumber_ = contract.getNumber();
+    }
+}
+
 std::vector<std::size_t> RentalService::overdueContracts(const Date& today) const {
     std::vector<std::size_t> numbers;
     for (const RentalContract& contract : contracts_) {
@@ -147,6 +167,10 @@ double RentalService::totalIncome() const {
         income += contract.getTotal();
     }
     return income;
+}
+
+bool RentalService::isEmpty() const {
+    return inventory_.empty() && clients_.empty() && contracts_.empty();
 }
 
 const std::vector<std::unique_ptr<Equipment>>& RentalService::getInventory() const { return inventory_; }

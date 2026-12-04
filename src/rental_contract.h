@@ -3,6 +3,7 @@
 #include "date.h"
 
 #include <cstddef>
+#include <ostream>
 #include <string>
 
 class RentalContract {
@@ -36,6 +37,6 @@ public:
     bool isOverdue(const Date& today) const;
     int overdueDays(const Date& today) const;
     void close(const Date& returnDate, double fine);
-
-    void print() const;
 };
+
+std::ostream& operator<<(std::ostream& output, const RentalContract& contract);

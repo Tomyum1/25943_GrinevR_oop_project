@@ -102,3 +102,7 @@ bool Date::operator==(const Date& other) const {
 bool Date::operator!=(const Date& other) const { return !(*this == other); }
 bool Date::operator<(const Date& other) const { return toDays() < other.toDays(); }
 bool Date::operator<=(const Date& other) const { return !(other < *this); }
+
+std::ostream& operator<<(std::ostream& output, const Date& date) {
+    return output << date.toString();
+}

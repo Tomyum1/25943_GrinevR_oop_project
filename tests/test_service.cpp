@@ -17,6 +17,8 @@ protected:
         service.addEquipment(std::make_unique<Skis>("SKI-001", "Skis", 800.0, 170));
         service.addClient(Client("CL-1", "Ivanov Ivan", "89131234567", "5012345678"));
         service.addClient(Client("CL-2", "Petrova Maria", "89237654321", "5015112233"));
+        service.addFinePolicy(std::make_unique<LateFinePolicy>());
+        service.addFinePolicy(std::make_unique<DamageFinePolicy>());
     }
 };
 
@@ -67,11 +69,24 @@ TEST_F(ServiceTest, LateReturnHasFine) {
     EXPECT_DOUBLE_EQ(service.returnEquipment(number, Date(10, 12, 2026)), 2 * 800.0 * 1.5);
 }
 
-TEST_F(ServiceTest, LongDelayHasExtraFine) {
+TEST_F(ServiceTest, FinesFromAllPoliciesAreAdded) {
     const std::size_t number = service.rentEquipment("CL-1", "BIKE-001", Date(1, 12, 2026), 1);
 
-    EXPECT_DOUBLE_EQ(service.returnEquipment(number, Date(14, 12, 2026)),
-                     12 * 500.0 * 1.5 + RentalService::LONG_DELAY_FINE);
+    EXPECT_DOUBLE_EQ(service.calculateFine(number, Date(4, 12, 2026), Damage::Minor),
+                     2 * 500.0 * 1.5 + 3 * 500.0);
+    EXPECT_FALSE(service.findContract(number).isClosed());
+    EXPECT_DOUBLE_EQ(service.returnEquipment(number, Date(4, 12, 2026), Damage::Minor), 3000.0);
+    EXPECT_DOUBLE_EQ(service.findContract(number).getFine(), 3000.0);
+}
+
+TEST(ServiceWithoutPolicyTest, NoPoliciesMeansNoFine) {
+    RentalService service;
+    service.addEquipment(std::make_unique<Bicycle>("BIKE-001", "Bike", 500.0, 20));
+    service.addClient(Client("CL-1", "Ivanov Ivan", "89131234567", "5012345678"));
+    const std::size_t number = service.rentEquipment("CL-1", "BIKE-001", Date(1, 12, 2026), 1);
+
+    EXPECT_DOUBLE_EQ(service.returnEquipment(number, Date(20, 12, 2026), Damage::Major), 0.0);
+    EXPECT_THROW(service.addFinePolicy(nullptr), RentalError);
 }
 
 TEST_F(ServiceTest, OverdueAndClientLists) {

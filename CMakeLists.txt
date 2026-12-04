@@ -22,6 +22,7 @@ add_library(rental_library STATIC
     src/date.cpp
     src/client.cpp
     src/rental_contract.cpp
+    src/fine_policy.cpp
     src/rental_service.cpp)
 target_include_directories(rental_library PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 

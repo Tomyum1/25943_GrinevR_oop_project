@@ -30,6 +30,13 @@ void RentalService::addClient(const Client& client) {
     clients_.push_back(client);
 }
 
+void RentalService::addFinePolicy(std::unique_ptr<FinePolicy> policy) {
+    if (policy == nullptr) {
+        throw RentalError("Fine policy is empty");
+    }
+    finePolicies_.push_back(std::move(policy));
+}
+
 Equipment& RentalService::findEquipmentForChange(const std::string& id) {
     for (auto& item : inventory_) {
         if (item->getId() == id) {
@@ -90,22 +97,25 @@ std::size_t RentalService::rentEquipment(const std::string& clientId, const std:
     return nextContractNumber_;
 }
 
-double RentalService::returnEquipment(std::size_t number, const Date& returnDate) {
+double RentalService::calculateFine(std::size_t number, const Date& returnDate, Damage damage) const {
+    const RentalContract& contract = findContract(number);
+    const Equipment& equipment = findEquipment(contract.getEquipmentId());
+
+    double fine = 0.0;
+    for (const auto& policy : finePolicies_) {
+        fine += policy->calculate(contract, equipment, returnDate, damage);
+    }
+    return fine;
+}
+
+double RentalService::returnEquipment(std::size_t number, const Date& returnDate, Damage damage) {
     RentalContract& contract = findContractForChange(number);
     if (contract.isClosed()) {
         throw RentalError("Contract #" + std::to_string(number) + " is already closed");
     }
     Equipment& equipment = findEquipmentForChange(contract.getEquipmentId());
 
-    double fine = 0.0;
-    const int delay = contract.overdueDays(returnDate);
-    if (delay > 0) {
-        fine = delay * equipment.getPricePerDay() * LATE_FINE_RATE;
-        if (delay > LONG_DELAY_DAYS) {
-            fine += LONG_DELAY_FINE;
-        }
-    }
-
+    const double fine = calculateFine(number, returnDate, damage);
     contract.close(returnDate, fine);
     equipment.setAvailable(true);
     return fine;
@@ -142,3 +152,6 @@ double RentalService::totalIncome() const {
 const std::vector<std::unique_ptr<Equipment>>& RentalService::getInventory() const { return inventory_; }
 const std::vector<Client>& RentalService::getClients() const { return clients_; }
 const std::vector<RentalContract>& RentalService::getContracts() const { return contracts_; }
+const std::vector<std::unique_ptr<FinePolicy>>& RentalService::getFinePolicies() const {
+    return finePolicies_;
+}

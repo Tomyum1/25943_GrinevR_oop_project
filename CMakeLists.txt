@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.14)
+cmake_minimum_required(VERSION 3.16)
 project(SportRental LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
@@ -27,8 +27,16 @@ add_library(rental_library STATIC
     src/repository.cpp)
 target_include_directories(rental_library PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 
-add_executable(rental_app src/main.cpp)
-target_link_libraries(rental_app PRIVATE rental_library)
+option(BUILD_GUI "Build Qt application" ON)
+if(BUILD_GUI)
+    set(CMAKE_AUTOMOC ON)
+    find_package(Qt6 REQUIRED COMPONENTS Widgets)
+
+    add_executable(rental_app
+        src/main.cpp
+        src/main_window.cpp)
+    target_link_libraries(rental_app PRIVATE rental_library Qt6::Widgets)
+endif()
 
 option(BUILD_TESTS "Build GoogleTest tests" ON)
 if(BUILD_TESTS)

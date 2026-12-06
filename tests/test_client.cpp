@@ -24,6 +24,16 @@ TEST(ClientTest, WrongDataIsRejected) {
     EXPECT_THROW(Client("CL-1", "Ivanov Ivan", "89131234567", "501234"), std::invalid_argument);
 }
 
+TEST(ClientTest, LevelNames) {
+    Client client("CL-1", "Ivanov Ivan", "89131234567", "5012345678");
+    EXPECT_EQ(client.getLevel(), ClientLevel::Regular);
+
+    client.setLevel(ClientLevel::Vip);
+    EXPECT_EQ(levelName(client.getLevel()), "vip");
+    EXPECT_EQ(levelFromName("loyal"), ClientLevel::Loyal);
+    EXPECT_THROW(levelFromName("gold"), std::invalid_argument);
+}
+
 TEST(ClientTest, SetPhoneKeepsOldValueOnError) {
     Client client("CL-1", "Ivanov Ivan", "89131234567", "5012345678");
 

@@ -1,38 +1,19 @@
 #include "repository.h"
-#include "bicycle.h"
 #include "rental_error.h"
-#include "skates.h"
-#include "skis.h"
-#include "snowboard.h"
 
 #include <fstream>
 #include <iomanip>
+#include <stdexcept>
+#include <utility>
 
-Repository::Repository(const std::string& fileName) : fileName_(fileName) {
+Repository::Repository(const std::string& fileName, EquipmentFactory factory)
+    : fileName_(fileName), factory_(std::move(factory)) {
     if (fileName_.empty()) {
         throw RentalError("File name must not be empty");
     }
 }
 
 const std::string& Repository::getFileName() const { return fileName_; }
-
-std::unique_ptr<Equipment> Repository::createEquipment(const std::string& type, const std::string& id,
-                                                       const std::string& name, double pricePerDay,
-                                                       int size) {
-    if (type == "bicycle") {
-        return std::make_unique<Bicycle>(id, name, pricePerDay, size);
-    }
-    if (type == "skis") {
-        return std::make_unique<Skis>(id, name, pricePerDay, size);
-    }
-    if (type == "snowboard") {
-        return std::make_unique<Snowboard>(id, name, pricePerDay, size);
-    }
-    if (type == "skates") {
-        return std::make_unique<Skates>(id, name, pricePerDay, size);
-    }
-    throw RentalError("Unknown equipment type: " + type);
-}
 
 void Repository::writeDate(std::ostream& output, const Date& date) {
     output << date.getDay() << ' ' << date.getMonth() << ' ' << date.getYear();
@@ -74,7 +55,8 @@ void Repository::save(const RentalService& service) const {
     output << "CLIENTS " << service.getClients().size() << '\n';
     for (const Client& client : service.getClients()) {
         output << std::quoted(client.getId()) << ' ' << std::quoted(client.getFullName()) << ' '
-               << std::quoted(client.getPhone()) << ' ' << std::quoted(client.getPassport()) << '\n';
+               << std::quoted(client.getPhone()) << ' ' << std::quoted(client.getPassport()) << ' '
+               << levelName(client.getLevel()) << '\n';
     }
 
     output << "CONTRACTS " << service.getContracts().size() << '\n';
@@ -90,6 +72,14 @@ void Repository::save(const RentalService& service) const {
             output << ' ' << contract.getFine();
         }
         output << '\n';
+    }
+
+    output << "BOOKINGS " << service.getBookings().size() << '\n';
+    for (const Booking& booking : service.getBookings()) {
+        output << booking.getNumber() << ' ' << std::quoted(booking.getClientId()) << ' '
+               << std::quoted(booking.getEquipmentId()) << ' ';
+        writeDate(output, booking.getStartDate());
+        output << ' ' << booking.getDays() << ' ' << statusName(booking.getStatus()) << '\n';
     }
 
     if (!output) {
@@ -116,7 +106,7 @@ void Repository::load(RentalService& service) const {
         if (!(input >> type >> std::quoted(id) >> std::quoted(name) >> pricePerDay >> size)) {
             throw RentalError("Wrong equipment record in file");
         }
-        service.addEquipment(createEquipment(type, id, name, pricePerDay, size));
+        service.addEquipment(factory_.create(type, id, name, pricePerDay, size));
     }
 
     const std::size_t clientCount = readHeader(input, "CLIENTS");
@@ -125,11 +115,16 @@ void Repository::load(RentalService& service) const {
         std::string fullName;
         std::string phone;
         std::string passport;
+        std::string level;
         if (!(input >> std::quoted(id) >> std::quoted(fullName) >> std::quoted(phone)
-                    >> std::quoted(passport))) {
+                    >> std::quoted(passport) >> level)) {
             throw RentalError("Wrong client record in file");
         }
-        service.addClient(Client(id, fullName, phone, passport));
+        try {
+            service.addClient(Client(id, fullName, phone, passport, levelFromName(level)));
+        } catch (const std::invalid_argument& error) {
+            throw RentalError(std::string("Wrong client record in file: ") + error.what());
+        }
     }
 
     const std::size_t contractCount = readHeader(input, "CONTRACTS");
@@ -157,5 +152,30 @@ void Repository::load(RentalService& service) const {
             contract.close(returnDate, fine);
         }
         service.restoreContract(contract);
+    }
+
+    const std::size_t bookingCount = readHeader(input, "BOOKINGS");
+    for (std::size_t index = 0; index < bookingCount; ++index) {
+        std::size_t number = 0;
+        std::string clientId;
+        std::string equipmentId;
+        if (!(input >> number >> std::quoted(clientId) >> std::quoted(equipmentId))) {
+            throw RentalError("Wrong booking record in file");
+        }
+        const Date startDate = readDate(input);
+        int days = 0;
+        std::string status;
+        if (!(input >> days >> status)) {
+            throw RentalError("Wrong booking record in file");
+        }
+        BookingStatus bookingStatus = BookingStatus::Active;
+        if (status == "issued") {
+            bookingStatus = BookingStatus::Issued;
+        } else if (status == "cancelled") {
+            bookingStatus = BookingStatus::Cancelled;
+        } else if (status != "active") {
+            throw RentalError("Wrong booking status in file: " + status);
+        }
+        service.restoreBooking(Booking(number, clientId, equipmentId, startDate, days, bookingStatus));
     }
 }

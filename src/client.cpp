@@ -52,8 +52,8 @@ void Client::normalize() {
 }
 
 Client::Client(const std::string& id, const std::string& fullName,
-               const std::string& phone, const std::string& passport)
-    : id_(id), fullName_(fullName), phone_(phone), passport_(passport) {
+               const std::string& phone, const std::string& passport, ClientLevel level)
+    : id_(id), fullName_(fullName), phone_(phone), passport_(passport), level_(level) {
     normalize();
 }
 
@@ -61,14 +61,42 @@ const std::string& Client::getId() const { return id_; }
 const std::string& Client::getFullName() const { return fullName_; }
 const std::string& Client::getPhone() const { return phone_; }
 const std::string& Client::getPassport() const { return passport_; }
+ClientLevel Client::getLevel() const { return level_; }
 
 void Client::setFullName(const std::string& fullName) { fullName_ = normalizeFullName(fullName); }
 void Client::setPhone(const std::string& phone) { phone_ = normalizePhone(phone); }
+void Client::setLevel(ClientLevel level) { level_ = level; }
+
+std::string levelName(ClientLevel level) {
+    switch (level) {
+    case ClientLevel::Loyal:
+        return "loyal";
+    case ClientLevel::Vip:
+        return "vip";
+    case ClientLevel::Regular:
+        break;
+    }
+    return "regular";
+}
+
+ClientLevel levelFromName(const std::string& name) {
+    if (name == "regular") {
+        return ClientLevel::Regular;
+    }
+    if (name == "loyal") {
+        return ClientLevel::Loyal;
+    }
+    if (name == "vip") {
+        return ClientLevel::Vip;
+    }
+    throw std::invalid_argument("Unknown client level: " + name);
+}
 
 std::ostream& operator<<(std::ostream& output, const Client& client) {
     output << "---------- CLIENT ----------\n";
     output << "ID: " << client.getId() << "\nName: " << client.getFullName() << '\n';
     output << "Phone: " << client.getPhone() << "\nPassport: " << client.getPassport() << '\n';
+    output << "Level: " << levelName(client.getLevel()) << '\n';
     output << "----------------------------\n";
     return output;
 }

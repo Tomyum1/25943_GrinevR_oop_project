@@ -23,7 +23,7 @@ protected:
         service.addEquipment(std::make_unique<Snowboard>("SNOW-001", "Burton \"Ripcord\"", 900.0, 155));
         service.addEquipment(std::make_unique<Skates>("SKATE-001", "Bauer X-LP", 300.0, 42));
         service.addClient(Client("CL-1", "Ivanov Ivan", "89131234567", "5012345678"));
-        service.addClient(Client("CL-2", "Petrova Maria", "89237654321", "5015112233"));
+        service.addClient(Client("CL-2", "Petrova Maria", "89237654321", "5015112233", ClientLevel::Vip));
         service.addFinePolicy(std::make_unique<LateFinePolicy>());
     }
 
@@ -36,6 +36,9 @@ TEST_F(RepositoryTest, SaveAndLoadKeepData) {
     const std::size_t closed = service.rentEquipment("CL-1", "SKI-001", Date(1, 12, 2026), 7);
     service.rentEquipment("CL-2", "BIKE-001", Date(2, 12, 2026), 3);
     service.returnEquipment(closed, Date(10, 12, 2026));
+    service.bookEquipment("CL-1", "SNOW-001", Date(20, 12, 2026), 3);
+    const std::size_t cancelled = service.bookEquipment("CL-2", "SKATE-001", Date(20, 12, 2026), 3);
+    service.cancelBooking(cancelled);
 
     const Repository repository(fileName);
     repository.save(service);
@@ -51,6 +54,12 @@ TEST_F(RepositoryTest, SaveAndLoadKeepData) {
     EXPECT_DOUBLE_EQ(loaded.findEquipment("SKI-001").getPricePerDay(), 812.5);
     EXPECT_EQ(loaded.findEquipment("SKATE-001").getSizeParameter(), 42);
     EXPECT_EQ(loaded.findClient("CL-2").getPhone(), "+79237654321");
+    EXPECT_EQ(loaded.findClient("CL-2").getLevel(), ClientLevel::Vip);
+    ASSERT_EQ(loaded.getBookings().size(), 2u);
+    EXPECT_TRUE(loaded.findBooking(1).isActive());
+    EXPECT_EQ(loaded.findBooking(2).getStatus(), BookingStatus::Cancelled);
+    EXPECT_FALSE(loaded.isFree("SNOW-001", Date(21, 12, 2026), 1));
+    EXPECT_EQ(loaded.bookEquipment("CL-2", "SNOW-001", Date(23, 12, 2026), 1), 3u);
 
     const RentalContract& contract = loaded.findContract(closed);
     EXPECT_TRUE(contract.isClosed());

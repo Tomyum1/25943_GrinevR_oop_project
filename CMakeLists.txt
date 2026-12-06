@@ -23,19 +23,24 @@ add_library(rental_library STATIC
     src/client.cpp
     src/rental_contract.cpp
     src/fine_policy.cpp
+    src/booking.cpp
+    src/price_calculator.cpp
+    src/equipment_factory.cpp
     src/rental_service.cpp
+    src/rental_statistics.cpp
     src/repository.cpp)
 target_include_directories(rental_library PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 
 option(BUILD_GUI "Build Qt application" ON)
 if(BUILD_GUI)
     set(CMAKE_AUTOMOC ON)
-    find_package(Qt6 REQUIRED COMPONENTS Widgets)
+    find_package(Qt6 REQUIRED COMPONENTS Widgets Charts)
 
     add_executable(rental_app
         src/main.cpp
-        src/main_window.cpp)
-    target_link_libraries(rental_app PRIVATE rental_library Qt6::Widgets)
+        src/main_window.cpp
+        src/statistics_dialog.cpp)
+    target_link_libraries(rental_app PRIVATE rental_library Qt6::Widgets Qt6::Charts)
 endif()
 
 option(BUILD_TESTS "Build GoogleTest tests" ON)

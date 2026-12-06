@@ -19,6 +19,10 @@ add_executable(
     test_fine_policy.cpp
     test_service.cpp
     test_repository.cpp
+    test_factory.cpp
+    test_pricing.cpp
+    test_booking.cpp
+    test_statistics.cpp
 )
 
 target_link_libraries(

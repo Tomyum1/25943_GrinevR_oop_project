@@ -1,6 +1,6 @@
 #pragma once
 
-#include "equipment.h"
+#include "equipment_factory.h"
 #include "rental_service.h"
 
 #include <istream>
@@ -11,16 +11,15 @@
 class Repository {
 private:
     std::string fileName_;
+    EquipmentFactory factory_;
 
-    static std::unique_ptr<Equipment> createEquipment(const std::string& type, const std::string& id,
-                                                      const std::string& name, double pricePerDay,
-                                                      int size);
     static void writeDate(std::ostream& output, const Date& date);
     static Date readDate(std::istream& input);
     static std::size_t readHeader(std::istream& input, const std::string& section);
 
 public:
-    explicit Repository(const std::string& fileName);
+    explicit Repository(const std::string& fileName,
+                        EquipmentFactory factory = EquipmentFactory::createDefault());
 
     const std::string& getFileName() const;
 

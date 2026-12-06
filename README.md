@@ -6,7 +6,7 @@
 
 ## Сборка
 
-Нужен Qt 6 (компонент Widgets). Путь к Qt передаётся через `CMAKE_PREFIX_PATH`:
+Нужен Qt 6 (компоненты Widgets и Charts). Путь к Qt передаётся через `CMAKE_PREFIX_PATH`:
 
 ```
 cmake -S . -B build-ninja -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_PREFIX_PATH=C:/Qt/6.8.0/msvc2022_64

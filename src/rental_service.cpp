@@ -1,9 +1,11 @@
 #include "rental_service.h"
 #include "rental_error.h"
 
+#include <stdexcept>
 #include <utility>
 
-RentalService::RentalService() : nextContractNumber_(0) {
+RentalService::RentalService()
+    : priceCalculator_(std::make_unique<BasePrice>()), nextContractNumber_(0), nextBookingNumber_(0) {
 }
 
 void RentalService::addEquipment(std::unique_ptr<Equipment> equipment) {
@@ -35,6 +37,23 @@ void RentalService::addFinePolicy(std::unique_ptr<FinePolicy> policy) {
         throw RentalError("Fine policy is empty");
     }
     finePolicies_.push_back(std::move(policy));
+}
+
+void RentalService::setPriceCalculator(std::unique_ptr<PriceCalculator> calculator) {
+    if (calculator == nullptr) {
+        throw RentalError("Price calculator is empty");
+    }
+    priceCalculator_ = std::move(calculator);
+}
+
+void RentalService::setClientLevel(const std::string& clientId, ClientLevel level) {
+    for (Client& client : clients_) {
+        if (client.getId() == clientId) {
+            client.setLevel(level);
+            return;
+        }
+    }
+    throw RentalError("Client " + clientId + " not found");
 }
 
 Equipment& RentalService::findEquipmentForChange(const std::string& id) {
@@ -82,19 +101,79 @@ const RentalContract& RentalService::findContract(std::size_t number) const {
     throw RentalError("Contract #" + std::to_string(number) + " not found");
 }
 
-std::size_t RentalService::rentEquipment(const std::string& clientId, const std::string& equipmentId,
-                                         const Date& startDate, int days) {
+Booking& RentalService::findBookingForChange(std::size_t number) {
+    for (Booking& booking : bookings_) {
+        if (booking.getNumber() == number) {
+            return booking;
+        }
+    }
+    throw RentalError("Booking #" + std::to_string(number) + " not found");
+}
+
+const Booking& RentalService::findBooking(std::size_t number) const {
+    for (const Booking& booking : bookings_) {
+        if (booking.getNumber() == number) {
+            return booking;
+        }
+    }
+    throw RentalError("Booking #" + std::to_string(number) + " not found");
+}
+
+double RentalService::quotePrice(const std::string& clientId, const std::string& equipmentId,
+                                 const Date& startDate, int days) const {
+    return priceCalculator_->calculate(findEquipment(equipmentId), findClient(clientId), startDate, days);
+}
+
+void RentalService::checkPeriodIsFree(const std::string& equipmentId, const Date& startDate, int days,
+                                      std::size_t ignoredBooking) const {
+    if (days <= 0) {
+        throw std::invalid_argument("Rental period must be positive");
+    }
+    for (const RentalContract& contract : contracts_) {
+        if (!contract.isClosed() && contract.getEquipmentId() == equipmentId &&
+                Booking::intervalsOverlap(contract.getStartDate(), contract.getDays(), startDate, days)) {
+            throw RentalError("Equipment " + equipmentId + " is rented in this period (contract #" +
+                              std::to_string(contract.getNumber()) + ")");
+        }
+    }
+    for (const Booking& booking : bookings_) {
+        if (booking.getNumber() != ignoredBooking && booking.getEquipmentId() == equipmentId &&
+                booking.overlaps(startDate, days)) {
+            throw RentalError("Equipment " + equipmentId + " is booked in this period (booking #" +
+                              std::to_string(booking.getNumber()) + ")");
+        }
+    }
+}
+
+bool RentalService::isFree(const std::string& equipmentId, const Date& startDate, int days) const {
+    findEquipment(equipmentId);
+    try {
+        checkPeriodIsFree(equipmentId, startDate, days, 0);
+        return true;
+    } catch (const RentalError&) {
+        return false;
+    }
+}
+
+std::size_t RentalService::createContract(const std::string& clientId, const std::string& equipmentId,
+                                          const Date& startDate, int days, std::size_t ignoredBooking) {
     findClient(clientId);
     Equipment& equipment = findEquipmentForChange(equipmentId);
     if (!equipment.isAvailable()) {
         throw RentalError("Equipment " + equipmentId + " is already rented");
     }
+    checkPeriodIsFree(equipmentId, startDate, days, ignoredBooking);
 
-    const double price = equipment.calculatePrice(days);
+    const double price = quotePrice(clientId, equipmentId, startDate, days);
     contracts_.emplace_back(nextContractNumber_ + 1, clientId, equipmentId, startDate, days, price);
     ++nextContractNumber_;
     equipment.setAvailable(false);
     return nextContractNumber_;
+}
+
+std::size_t RentalService::rentEquipment(const std::string& clientId, const std::string& equipmentId,
+                                         const Date& startDate, int days) {
+    return createContract(clientId, equipmentId, startDate, days, 0);
 }
 
 double RentalService::calculateFine(std::size_t number, const Date& returnDate, Damage damage) const {
@@ -141,6 +220,59 @@ void RentalService::restoreContract(const RentalContract& contract) {
     }
 }
 
+std::size_t RentalService::bookEquipment(const std::string& clientId, const std::string& equipmentId,
+                                         const Date& startDate, int days) {
+    findClient(clientId);
+    findEquipment(equipmentId);
+    checkPeriodIsFree(equipmentId, startDate, days, 0);
+    bookings_.emplace_back(nextBookingNumber_ + 1, clientId, equipmentId, startDate, days);
+    ++nextBookingNumber_;
+    return nextBookingNumber_;
+}
+
+void RentalService::cancelBooking(std::size_t number) {
+    Booking& booking = findBookingForChange(number);
+    if (!booking.isActive()) {
+        throw RentalError("Booking #" + std::to_string(number) + " is not active");
+    }
+    booking.cancel();
+}
+
+std::size_t RentalService::issueBooking(std::size_t number) {
+    Booking& booking = findBookingForChange(number);
+    if (!booking.isActive()) {
+        throw RentalError("Booking #" + std::to_string(number) + " is not active");
+    }
+    const std::size_t contract = createContract(booking.getClientId(), booking.getEquipmentId(),
+                                                booking.getStartDate(), booking.getDays(), number);
+    booking.markIssued();
+    return contract;
+}
+
+void RentalService::restoreBooking(const Booking& booking) {
+    findClient(booking.getClientId());
+    findEquipment(booking.getEquipmentId());
+    for (const Booking& item : bookings_) {
+        if (item.getNumber() == booking.getNumber()) {
+            throw RentalError("Booking #" + std::to_string(booking.getNumber()) + " already exists");
+        }
+    }
+    bookings_.push_back(booking);
+    if (booking.getNumber() > nextBookingNumber_) {
+        nextBookingNumber_ = booking.getNumber();
+    }
+}
+
+std::vector<std::size_t> RentalService::equipmentBookings(const std::string& equipmentId) const {
+    std::vector<std::size_t> numbers;
+    for (const Booking& booking : bookings_) {
+        if (booking.getEquipmentId() == equipmentId && booking.isActive()) {
+            numbers.push_back(booking.getNumber());
+        }
+    }
+    return numbers;
+}
+
 std::vector<std::size_t> RentalService::overdueContracts(const Date& today) const {
     std::vector<std::size_t> numbers;
     for (const RentalContract& contract : contracts_) {
@@ -170,12 +302,15 @@ double RentalService::totalIncome() const {
 }
 
 bool RentalService::isEmpty() const {
-    return inventory_.empty() && clients_.empty() && contracts_.empty();
+    return inventory_.empty() && clients_.empty() && contracts_.empty() && bookings_.empty();
 }
 
 const std::vector<std::unique_ptr<Equipment>>& RentalService::getInventory() const { return inventory_; }
 const std::vector<Client>& RentalService::getClients() const { return clients_; }
 const std::vector<RentalContract>& RentalService::getContracts() const { return contracts_; }
+const std::vector<Booking>& RentalService::getBookings() const { return bookings_; }
+const PriceCalculator& RentalService::getPriceCalculator() const { return *priceCalculator_; }
+
 const std::vector<std::unique_ptr<FinePolicy>>& RentalService::getFinePolicies() const {
     return finePolicies_;
 }

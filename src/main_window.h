@@ -22,6 +22,7 @@ private:
     QTableWidget* inventoryTable_;
     QTableWidget* clientsTable_;
     QTableWidget* contractsTable_;
+    QTableWidget* bookingsTable_;
     QLabel* statusLabel_;
 
     static std::unique_ptr<RentalService> createService();
@@ -32,6 +33,7 @@ private:
     void refreshInventory();
     void refreshClients();
     void refreshContracts();
+    void refreshBookings();
     void refreshStatus();
     void refreshAll();
 
@@ -39,6 +41,7 @@ private slots:
     void openFile();
     void saveFile();
     void saveFileAs();
+    void showStatistics();
 
 public:
     explicit MainWindow(QWidget* parent = nullptr);

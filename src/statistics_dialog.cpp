@@ -1,5 +1,6 @@
 #include "statistics_dialog.h"
 #include "rental_statistics.h"
+#include "gui_helpers.h"
 
 #include <QBarCategoryAxis>
 #include <QBarSeries>
@@ -7,7 +8,10 @@
 #include <QChart>
 #include <QChartView>
 #include <QDate>
+#include <QGridLayout>
 #include <QHBoxLayout>
+#include <QPieSeries>
+#include <QPieSlice>
 #include <QLabel>
 #include <QPainter>
 #include <QSpinBox>
@@ -19,24 +23,30 @@
 
 StatisticsDialog::StatisticsDialog(const RentalService& service, QWidget* parent)
     : QDialog(parent), service_(service), yearBox_(new QSpinBox(this)), totalLabel_(new QLabel(this)),
-      incomeView_(new QChartView(this)), utilizationView_(new QChartView(this)) {
-    setWindowTitle("Statistics");
-    resize(900, 520);
+      incomeView_(new QChartView(this)), utilizationView_(new QChartView(this)),
+      levelView_(new QChartView(this)) {
+    setWindowTitle("Статистика проката");
+    resize(1000, 760);
 
     yearBox_->setRange(2000, 2100);
     yearBox_->setValue(QDate::currentDate().year());
     incomeView_->setRenderHint(QPainter::Antialiasing);
     utilizationView_->setRenderHint(QPainter::Antialiasing);
+    levelView_->setRenderHint(QPainter::Antialiasing);
+    totalLabel_->setObjectName("priceLabel");
 
     auto* top = new QHBoxLayout;
-    top->addWidget(new QLabel("Year:", this));
+    top->addWidget(new QLabel("Год:", this));
     top->addWidget(yearBox_);
     top->addStretch();
     top->addWidget(totalLabel_);
 
-    auto* charts = new QHBoxLayout;
-    charts->addWidget(incomeView_, 3);
-    charts->addWidget(utilizationView_, 2);
+    auto* charts = new QGridLayout;
+    charts->addWidget(incomeView_, 0, 0, 1, 2);
+    charts->addWidget(utilizationView_, 1, 0);
+    charts->addWidget(levelView_, 1, 1);
+    charts->setColumnStretch(0, 3);
+    charts->setColumnStretch(1, 2);
 
     auto* layout = new QVBoxLayout(this);
     layout->addLayout(top);
@@ -50,7 +60,7 @@ void StatisticsDialog::refresh() {
     const RentalStatistics statistics(service_);
     const int year = yearBox_->value();
 
-    auto* incomeSet = new QBarSet("Income");
+    auto* incomeSet = new QBarSet("Выручка");
     double maxIncome = 0.0;
     for (double value : statistics.incomeByMonth(year)) {
         *incomeSet << value;
@@ -61,10 +71,10 @@ void StatisticsDialog::refresh() {
 
     auto* incomeChart = new QChart;
     incomeChart->addSeries(incomeSeries);
-    incomeChart->setTitle(QString("Income by month, %1").arg(year));
+    incomeChart->setTitle(QString("Выручка по месяцам, %1").arg(year));
     incomeChart->legend()->hide();
     auto* months = new QBarCategoryAxis;
-    months->append({"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"});
+    months->append({"янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"});
     incomeChart->addAxis(months, Qt::AlignBottom);
     incomeSeries->attachAxis(months);
     auto* incomeAxis = new QValueAxis;
@@ -79,10 +89,10 @@ void StatisticsDialog::refresh() {
 
     const Date from(1, 1, year);
     const Date to(1, 1, year + 1);
-    auto* usageSet = new QBarSet("Utilization");
+    auto* usageSet = new QBarSet("Загрузка");
     QStringList types;
     for (const auto& item : statistics.utilizationByType(from, to)) {
-        types << QString::fromStdString(item.first);
+        types << typeTitle(item.first);
         *usageSet << item.second;
     }
     auto* usageSeries = new QBarSeries;
@@ -90,7 +100,7 @@ void StatisticsDialog::refresh() {
 
     auto* usageChart = new QChart;
     usageChart->addSeries(usageSeries);
-    usageChart->setTitle(QString("Utilization by type, %1, %").arg(year));
+    usageChart->setTitle(QString("Загрузка по типам, %"));
     usageChart->legend()->hide();
     auto* typeAxis = new QBarCategoryAxis;
     typeAxis->append(types);
@@ -105,5 +115,23 @@ void StatisticsDialog::refresh() {
     utilizationView_->setChart(usageChart);
     delete oldUsageChart;
 
-    totalLabel_->setText(QString("Total for %1: %2").arg(year).arg(statistics.incomeForYear(year), 0, 'f', 2));
+    auto* levelSeries = new QPieSeries;
+    for (const auto& item : statistics.incomeByClientLevel()) {
+        if (item.second > 0.0) {
+            levelSeries->append(levelTitle(item.first), item.second);
+        }
+    }
+    for (QPieSlice* slice : levelSeries->slices()) {
+        slice->setLabel(QString("%1: %2%").arg(slice->label()).arg(slice->percentage() * 100.0, 0, 'f', 0));
+    }
+    levelSeries->setHoleSize(0.35);
+    auto* levelChart = new QChart;
+    levelChart->addSeries(levelSeries);
+    levelChart->setTitle("Выручка по уровням клиентов");
+    levelChart->legend()->setAlignment(Qt::AlignBottom);
+    QChart* oldLevelChart = levelView_->chart();
+    levelView_->setChart(levelChart);
+    delete oldLevelChart;
+
+    totalLabel_->setText(QString("Выручка за %1 год: %2").arg(year).arg(money(statistics.incomeForYear(year))));
 }

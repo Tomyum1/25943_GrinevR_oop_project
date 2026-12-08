@@ -39,7 +39,9 @@ if(BUILD_GUI)
     add_executable(rental_app
         src/main.cpp
         src/main_window.cpp
-        src/statistics_dialog.cpp)
+        src/statistics_dialog.cpp
+        src/rent_dialog.cpp
+        src/return_dialog.cpp)
     target_link_libraries(rental_app PRIVATE rental_library Qt6::Widgets Qt6::Charts)
 endif()
 

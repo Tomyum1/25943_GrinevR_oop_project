@@ -18,6 +18,7 @@ private:
     QLabel* totalLabel_;
     QChartView* incomeView_;
     QChartView* utilizationView_;
+    QChartView* levelView_;
 
 private slots:
     void refresh();

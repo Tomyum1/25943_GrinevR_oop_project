@@ -81,7 +81,7 @@ TEST_F(BookingTest, WrongArguments) {
 }
 
 TEST_F(BookingTest, PriceCalculatorIsUsedForContracts) {
-    service.setClientLevel("CL-2", ClientLevel::Vip);
+    service.updateClient("CL-2", "Petrova Maria", "89237654321", ClientLevel::Vip);
     service.setPriceCalculator(std::make_unique<ClientLevelDiscount>(std::make_unique<BasePrice>()));
 
     EXPECT_DOUBLE_EQ(service.quotePrice("CL-2", "SKI-001", Date(1, 4, 2026), 1), 680.0);

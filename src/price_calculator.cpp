@@ -1,6 +1,5 @@
 #include "price_calculator.h"
 
-#include <cmath>
 #include <stdexcept>
 #include <utility>
 
@@ -16,11 +15,9 @@ PriceDecorator::PriceDecorator(std::unique_ptr<PriceCalculator> inner) : inner_(
     }
 }
 
-const PriceCalculator& PriceDecorator::inner() const { return *inner_; }
-
 SeasonalPrice::SeasonalPrice(std::unique_ptr<PriceCalculator> inner, double highFactor, double lowFactor)
     : PriceDecorator(std::move(inner)), highFactor_(highFactor), lowFactor_(lowFactor) {
-    if (!std::isfinite(highFactor_) || !std::isfinite(lowFactor_) || highFactor_ <= 0.0 || lowFactor_ <= 0.0) {
+    if (highFactor_ <= 0.0 || lowFactor_ <= 0.0) {
         throw std::invalid_argument("Season factors must be positive");
     }
 }
@@ -51,11 +48,11 @@ double SeasonalPrice::factor(const std::string& type, int month) const {
 
 double SeasonalPrice::calculate(const Equipment& equipment, const Client& client,
                                 const Date& startDate, int days) const {
-    return inner().calculate(equipment, client, startDate, days) *
+    return inner_->calculate(equipment, client, startDate, days) *
            factor(equipment.getType(), startDate.getMonth());
 }
 
-std::string SeasonalPrice::describe() const { return inner().describe() + " + season"; }
+std::string SeasonalPrice::describe() const { return inner_->describe() + " + season"; }
 
 ClientLevelDiscount::ClientLevelDiscount(std::unique_ptr<PriceCalculator> inner)
     : PriceDecorator(std::move(inner)) {
@@ -75,7 +72,7 @@ double ClientLevelDiscount::discount(ClientLevel level) {
 
 double ClientLevelDiscount::calculate(const Equipment& equipment, const Client& client,
                                       const Date& startDate, int days) const {
-    return inner().calculate(equipment, client, startDate, days) * (1.0 - discount(client.getLevel()));
+    return inner_->calculate(equipment, client, startDate, days) * (1.0 - discount(client.getLevel()));
 }
 
-std::string ClientLevelDiscount::describe() const { return inner().describe() + " + client level"; }
+std::string ClientLevelDiscount::describe() const { return inner_->describe() + " + client level"; }

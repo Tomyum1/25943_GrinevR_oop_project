@@ -1,9 +1,12 @@
 #include "main_window.h"
 #include "price_calculator.h"
 #include "bicycle.h"
+#include "client_dialog.h"
+#include "equipment_dialog.h"
+#include "equipment_factory.h"
 #include "fine_policy.h"
 #include "gui_helpers.h"
-#include "rent_dialog.h"
+#include "rental_error.h"
 #include "repository.h"
 #include "return_dialog.h"
 #include "skates.h"
@@ -20,11 +23,13 @@
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QIcon>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QPushButton>
 #include <QStatusBar>
 #include <QStyle>
 #include <QTabWidget>
@@ -34,28 +39,62 @@
 #include <QVBoxLayout>
 
 #include <exception>
+#include <utility>
 
 static const QColor OVERDUE_BACKGROUND(253, 226, 226);
 static const QColor OVERDUE_TEXT(160, 30, 30);
 static const QColor CLOSED_TEXT(130, 130, 130);
 static const QColor RENTED_TEXT(180, 100, 0);
 static const QColor AVAILABLE_TEXT(30, 120, 50);
+static const QColor BOOKED_TEXT(29, 78, 216);
+static const QColor VIP_TEXT(124, 58, 237);
+
+static int addRow(QTableWidget* table) {
+    const int row = table->rowCount();
+    table->insertRow(row);
+    return row;
+}
+
+static void setText(QTableWidget* table, int row, int column, const QString& text) {
+    table->setItem(row, column, new QTableWidgetItem(text));
+}
+
+static void setNumber(QTableWidget* table, int row, int column, double value) {
+    auto* item = new QTableWidgetItem;
+    item->setData(Qt::DisplayRole, value);
+    item->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    table->setItem(row, column, item);
+}
+
+static void setCellColor(QTableWidget* table, int row, int column, const QColor& color) {
+    table->item(row, column)->setForeground(QBrush(color));
+}
+
+static void setRowColor(QTableWidget* table, int row, const QColor& color) {
+    for (int column = 0; column < table->columnCount(); ++column) {
+        setCellColor(table, row, column, color);
+    }
+}
+
+static void setRowBackground(QTableWidget* table, int row, const QColor& color) {
+    for (int column = 0; column < table->columnCount(); ++column) {
+        table->item(row, column)->setBackground(QBrush(color));
+    }
+}
+
+static QString cardText(const QString& title, const QString& value) {
+    return "<div style='font-size:11px; color:#6b7280;'>" + title + "</div>"
+           "<div style='font-size:22px; font-weight:600;'>" + value + "</div>";
+}
 
 MainWindow::MainWindow(QWidget* parent)
-    : QMainWindow(parent), service_(createService()), fileName_("rental_data.txt"),
-      tabs_(new QTabWidget(this)), inventoryTable_(new QTableWidget(this)),
-      clientsTable_(new QTableWidget(this)), contractsTable_(new QTableWidget(this)),
-      bookingsTable_(new QTableWidget(this)),
-      inventorySearch_(new QLineEdit(this)), typeFilter_(new QComboBox(this)),
-      availabilityFilter_(new QComboBox(this)),
-      contractSearch_(new QLineEdit(this)), contractFilter_(new QComboBox(this)),
-      availableCard_(new QLabel(this)), openCard_(new QLabel(this)),
-      overdueCard_(new QLabel(this)),
-      statusLabel_(new QLabel(this)), rentAction_(nullptr), returnAction_(nullptr), bookAction_(nullptr),
-      issueAction_(nullptr), cancelAction_(nullptr) {
+    : QMainWindow(parent), service_(createService()), fileName_("rental_data.txt") {
     setWindowTitle("Прокат спортивного инвентаря [*]");
     resize(1180, 680);
 
+    createActions();
+
+    tabs_ = new QTabWidget(this);
     tabs_->addTab(createInventoryTab(), "Инвентарь");
     tabs_->addTab(createClientsTab(), "Клиенты");
     tabs_->addTab(createContractsTab(), "Договоры");
@@ -68,9 +107,10 @@ MainWindow::MainWindow(QWidget* parent)
     layout->addWidget(createSummary());
     layout->addWidget(tabs_);
     setCentralWidget(central);
+
+    statusLabel_ = new QLabel(this);
     statusBar()->addWidget(statusLabel_);
 
-    createActions();
     if (!loadFile(fileName_)) {
         fillDemoData();
         refreshAll();
@@ -92,27 +132,46 @@ Date MainWindow::today() {
     return fromQDate(QDate::currentDate());
 }
 
+void MainWindow::setupTable(QTableWidget* table, const QStringList& headers) {
+    table->setColumnCount(static_cast<int>(headers.size()));
+    table->setHorizontalHeaderLabels(headers);
+    table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    table->setSelectionBehavior(QAbstractItemView::SelectRows);
+    table->setSelectionMode(QAbstractItemView::SingleSelection);
+    table->setAlternatingRowColors(true);
+    table->setSortingEnabled(true);
+    table->horizontalHeader()->setStretchLastSection(true);
+    table->verticalHeader()->setVisible(false);
+}
+
 QWidget* MainWindow::createInventoryTab() {
+    auto* addButton = new QPushButton("Добавить", this);
+    auto* editButton = new QPushButton("Изменить", this);
+    auto* removeButton = new QPushButton("Удалить", this);
+    auto* buttons = new QHBoxLayout;
+    buttons->addWidget(addButton);
+    buttons->addWidget(editButton);
+    buttons->addWidget(removeButton);
+    buttons->addStretch();
+
+    inventorySearch_ = new QLineEdit(this);
     inventorySearch_->setPlaceholderText("Поиск по ID или названию");
     inventorySearch_->setClearButtonEnabled(true);
+
+    typeFilter_ = new QComboBox(this);
     typeFilter_->addItem("Все типы", "");
     typeFilter_->addItem("Велосипеды", "bicycle");
     typeFilter_->addItem("Лыжи", "skis");
     typeFilter_->addItem("Сноуборды", "snowboard");
     typeFilter_->addItem("Коньки", "skates");
+
+    availabilityFilter_ = new QComboBox(this);
     availabilityFilter_->addItem("Любой статус");
     availabilityFilter_->addItem("Свободен");
     availabilityFilter_->addItem("Выдан");
 
-    inventoryTable_->setColumnCount(6);
-    inventoryTable_->setHorizontalHeaderLabels({"ID", "Название", "Тип", "Размер", "Цена за сутки", "Статус"});
-    inventoryTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    inventoryTable_->setSelectionBehavior(QAbstractItemView::SelectRows);
-    inventoryTable_->setSelectionMode(QAbstractItemView::SingleSelection);
-    inventoryTable_->setAlternatingRowColors(true);
-    inventoryTable_->setSortingEnabled(true);
-    inventoryTable_->horizontalHeader()->setStretchLastSection(true);
-    inventoryTable_->verticalHeader()->setVisible(false);
+    inventoryTable_ = new QTableWidget(this);
+    setupTable(inventoryTable_, {"ID", "Название", "Тип", "Размер", "Цена за сутки", "Статус"});
 
     auto* filters = new QHBoxLayout;
     filters->addWidget(inventorySearch_, 1);
@@ -121,8 +180,13 @@ QWidget* MainWindow::createInventoryTab() {
 
     auto* page = new QWidget(this);
     auto* layout = new QVBoxLayout(page);
+    layout->addLayout(buttons);
     layout->addLayout(filters);
     layout->addWidget(inventoryTable_);
+
+    connect(addButton, &QPushButton::clicked, this, &MainWindow::addEquipment);
+    connect(editButton, &QPushButton::clicked, this, &MainWindow::editEquipment);
+    connect(removeButton, &QPushButton::clicked, this, &MainWindow::removeEquipment);
 
     connect(inventorySearch_, &QLineEdit::textChanged, this, &MainWindow::refreshInventory);
     connect(typeFilter_, &QComboBox::currentIndexChanged, this, &MainWindow::refreshInventory);
@@ -133,40 +197,44 @@ QWidget* MainWindow::createInventoryTab() {
 }
 
 QWidget* MainWindow::createClientsTab() {
-    clientsTable_->setColumnCount(7);
-    clientsTable_->setHorizontalHeaderLabels({"ID", "ФИО", "Уровень", "Телефон", "Паспорт", "Договоров", "Сейчас на руках"});
-    clientsTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    clientsTable_->setSelectionBehavior(QAbstractItemView::SelectRows);
-    clientsTable_->setSelectionMode(QAbstractItemView::SingleSelection);
-    clientsTable_->setAlternatingRowColors(true);
-    clientsTable_->setSortingEnabled(true);
-    clientsTable_->horizontalHeader()->setStretchLastSection(true);
-    clientsTable_->verticalHeader()->setVisible(false);
+    auto* addButton = new QPushButton("Добавить", this);
+    auto* editButton = new QPushButton("Изменить", this);
+    auto* removeButton = new QPushButton("Удалить", this);
+    auto* buttons = new QHBoxLayout;
+    buttons->addWidget(addButton);
+    buttons->addWidget(editButton);
+    buttons->addWidget(removeButton);
+    buttons->addStretch();
+
+    clientsTable_ = new QTableWidget(this);
+    setupTable(clientsTable_, {"ID", "ФИО", "Уровень", "Телефон", "Паспорт", "Договоров", "Сейчас на руках"});
 
     auto* page = new QWidget(this);
     auto* layout = new QVBoxLayout(page);
+    layout->addLayout(buttons);
     layout->addWidget(clientsTable_);
+
+    connect(addButton, &QPushButton::clicked, this, &MainWindow::addClient);
+    connect(editButton, &QPushButton::clicked, this, &MainWindow::editClient);
+    connect(removeButton, &QPushButton::clicked, this, &MainWindow::removeClient);
+    connect(clientsTable_, &QTableWidget::cellDoubleClicked, this, &MainWindow::editClient);
     return page;
 }
 
 QWidget* MainWindow::createContractsTab() {
+    contractSearch_ = new QLineEdit(this);
     contractSearch_->setPlaceholderText("Поиск по клиенту или инвентарю");
     contractSearch_->setClearButtonEnabled(true);
+
+    contractFilter_ = new QComboBox(this);
     contractFilter_->addItem("Все договоры");
     contractFilter_->addItem("Открытые");
     contractFilter_->addItem("Просроченные");
     contractFilter_->addItem("Закрытые");
 
-    contractsTable_->setColumnCount(9);
-    contractsTable_->setHorizontalHeaderLabels({"№", "Клиент", "Инвентарь", "Выдан", "Вернуть до",
-                                                "Стоимость", "Возвращён", "Штраф", "Статус"});
-    contractsTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    contractsTable_->setSelectionBehavior(QAbstractItemView::SelectRows);
-    contractsTable_->setSelectionMode(QAbstractItemView::SingleSelection);
-    contractsTable_->setAlternatingRowColors(true);
-    contractsTable_->setSortingEnabled(true);
-    contractsTable_->horizontalHeader()->setStretchLastSection(true);
-    contractsTable_->verticalHeader()->setVisible(false);
+    contractsTable_ = new QTableWidget(this);
+    setupTable(contractsTable_, {"№", "Клиент", "Инвентарь", "Выдан", "Вернуть до", "Стоимость",
+                                 "Возвращён", "Штраф", "Статус"});
 
     auto* filters = new QHBoxLayout;
     filters->addWidget(contractSearch_, 1);
@@ -185,16 +253,8 @@ QWidget* MainWindow::createContractsTab() {
 }
 
 QWidget* MainWindow::createBookingsTab() {
-    bookingsTable_->setColumnCount(7);
-    bookingsTable_->setHorizontalHeaderLabels({"№", "Клиент", "Инвентарь", "С", "По", "Стоимость", "Статус"});
-    bookingsTable_->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    bookingsTable_->setSelectionBehavior(QAbstractItemView::SelectRows);
-    bookingsTable_->setSelectionMode(QAbstractItemView::SingleSelection);
-    bookingsTable_->setAlternatingRowColors(true);
-    bookingsTable_->setSortingEnabled(true);
-    bookingsTable_->horizontalHeader()->setStretchLastSection(true);
-    bookingsTable_->verticalHeader()->setVisible(false);
-
+    bookingsTable_ = new QTableWidget(this);
+    setupTable(bookingsTable_, {"№", "Клиент", "Инвентарь", "С", "По", "Стоимость", "Статус"});
     bookingsTable_->setContextMenuPolicy(Qt::CustomContextMenu);
 
     auto* hint = new QLabel("Правый клик по брони: выдать или отменить. Двойной клик: выдать.", this);
@@ -212,21 +272,26 @@ QWidget* MainWindow::createBookingsTab() {
 }
 
 QWidget* MainWindow::createSummary() {
+    availableCard_ = new QLabel(this);
+    availableCard_->setObjectName("card");
+    openCard_ = new QLabel(this);
+    openCard_->setObjectName("card");
+    overdueCard_ = new QLabel(this);
+    overdueCard_->setObjectName("card");
+
     auto* summary = new QWidget(this);
     auto* layout = new QHBoxLayout(summary);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(10);
-    for (QLabel* card : {availableCard_, openCard_, overdueCard_}) {
-        card->setObjectName("card");
-        card->setTextFormat(Qt::RichText);
-        layout->addWidget(card, 1);
-    }
-    overdueCard_->setObjectName("alertCard");
+    layout->addWidget(availableCard_);
+    layout->addWidget(openCard_);
+    layout->addWidget(overdueCard_);
     return summary;
 }
 
 void MainWindow::createActions() {
     QStyle* appStyle = style();
+
     rentAction_ = new QAction(appStyle->standardIcon(QStyle::SP_ArrowForward), "Оформить выдачу", this);
     rentAction_->setShortcut(QKeySequence("Ctrl+R"));
     returnAction_ = new QAction(appStyle->standardIcon(QStyle::SP_ArrowBack), "Принять возврат", this);
@@ -243,11 +308,15 @@ void MainWindow::createActions() {
     connect(rentAction_, &QAction::triggered, this, &MainWindow::rentEquipment);
     connect(returnAction_, &QAction::triggered, this, &MainWindow::returnEquipment);
 
-    bookAction_ = new QAction(appStyle->standardIcon(QStyle::SP_FileDialogDetailedView), "Забронировать", this);
+    QIcon bookIcon = appStyle->standardIcon(QStyle::SP_FileDialogDetailedView);
+    bookAction_ = new QAction(bookIcon, "Забронировать", this);
     bookAction_->setShortcut(QKeySequence("Ctrl+K"));
-    issueAction_ = new QAction(appStyle->standardIcon(QStyle::SP_DialogApplyButton), "Выдать по брони", this);
-    cancelAction_ = new QAction(appStyle->standardIcon(QStyle::SP_DialogCancelButton), "Отменить бронь", this);
-    auto* statisticsAction = new QAction(appStyle->standardIcon(QStyle::SP_FileDialogInfoView), "Статистика", this);
+    QIcon issueIcon = appStyle->standardIcon(QStyle::SP_DialogApplyButton);
+    issueAction_ = new QAction(issueIcon, "Выдать по брони", this);
+    QIcon cancelIcon = appStyle->standardIcon(QStyle::SP_DialogCancelButton);
+    cancelAction_ = new QAction(cancelIcon, "Отменить бронь", this);
+    QIcon statisticsIcon = appStyle->standardIcon(QStyle::SP_FileDialogInfoView);
+    auto* statisticsAction = new QAction(statisticsIcon, "Статистика", this);
     statisticsAction->setShortcut(QKeySequence("Ctrl+T"));
     connect(bookAction_, &QAction::triggered, this, &MainWindow::bookEquipment);
     connect(issueAction_, &QAction::triggered, this, &MainWindow::issueBooking);
@@ -293,8 +362,10 @@ void MainWindow::fillDemoData() {
     service_->addEquipment(std::make_unique<Skates>("SKATE-001", "Bauer X-LP", 300.0, 42));
     service_->addEquipment(std::make_unique<Skates>("SKATE-002", "CCM Tacks", 350.0, 39));
 
-    service_->addClient(Client("CL-001", "Иванов Иван Петрович", "8 (913) 123-45-67", "5012 345678", ClientLevel::Vip));
-    service_->addClient(Client("CL-002", "Петрова Мария Сергеевна", "+7 923 765 43 21", "5015 112233", ClientLevel::Loyal));
+    service_->addClient(Client("CL-001", "Иванов Иван Петрович", "8 (913) 123-45-67", "5012 345678",
+                               ClientLevel::Vip));
+    service_->addClient(Client("CL-002", "Петрова Мария Сергеевна", "+7 923 765 43 21", "5015 112233",
+                               ClientLevel::Loyal));
     service_->addClient(Client("CL-003", "Сидоров Алексей Олегович", "89139876543", "5019 445566"));
 
     const Date now = today();
@@ -336,19 +407,19 @@ void MainWindow::refreshInventory() {
             continue;
         }
 
-        const int row = inventoryTable_->rowCount();
-        inventoryTable_->insertRow(row);
-        inventoryTable_->setItem(row, 0, new QTableWidgetItem(toQString(item->getId())));
-        inventoryTable_->setItem(row, 1, new QTableWidgetItem(toQString(item->getName())));
-        inventoryTable_->setItem(row, 2, new QTableWidgetItem(typeTitle(item->getType())));
-        inventoryTable_->setItem(row, 3, new QTableWidgetItem(sizeTitle(item->getType(), item->getSizeParameter())));
-        auto* price = new QTableWidgetItem;
-        price->setData(Qt::DisplayRole, item->getPricePerDay());
-        price->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
-        inventoryTable_->setItem(row, 4, price);
-        auto* status = new QTableWidgetItem(item->isAvailable() ? "свободен" : "выдан");
-        status->setForeground(QBrush(item->isAvailable() ? AVAILABLE_TEXT : RENTED_TEXT));
-        inventoryTable_->setItem(row, 5, status);
+        const int row = addRow(inventoryTable_);
+        setText(inventoryTable_, row, 0, toQString(item->getId()));
+        setText(inventoryTable_, row, 1, toQString(item->getName()));
+        setText(inventoryTable_, row, 2, typeTitle(item->getType()));
+        setText(inventoryTable_, row, 3, sizeTitle(item->getType(), item->getSizeParameter()));
+        setNumber(inventoryTable_, row, 4, item->getPricePerDay());
+        if (item->isAvailable()) {
+            setText(inventoryTable_, row, 5, "свободен");
+            setCellColor(inventoryTable_, row, 5, AVAILABLE_TEXT);
+        } else {
+            setText(inventoryTable_, row, 5, "выдан");
+            setCellColor(inventoryTable_, row, 5, RENTED_TEXT);
+        }
     }
     inventoryTable_->setSortingEnabled(true);
     inventoryTable_->resizeColumnsToContents();
@@ -366,23 +437,17 @@ void MainWindow::refreshClients() {
             }
         }
 
-        const int row = clientsTable_->rowCount();
-        clientsTable_->insertRow(row);
-        clientsTable_->setItem(row, 0, new QTableWidgetItem(toQString(client.getId())));
-        clientsTable_->setItem(row, 1, new QTableWidgetItem(toQString(client.getFullName())));
-        auto* level = new QTableWidgetItem(levelTitle(client.getLevel()));
+        const int row = addRow(clientsTable_);
+        setText(clientsTable_, row, 0, toQString(client.getId()));
+        setText(clientsTable_, row, 1, toQString(client.getFullName()));
+        setText(clientsTable_, row, 2, levelTitle(client.getLevel()));
+        setText(clientsTable_, row, 3, toQString(client.getPhone()));
+        setText(clientsTable_, row, 4, toQString(client.getPassport()));
+        setNumber(clientsTable_, row, 5, static_cast<double>(numbers.size()));
+        setNumber(clientsTable_, row, 6, active);
         if (client.getLevel() == ClientLevel::Vip) {
-            level->setForeground(QBrush(QColor(124, 58, 237)));
+            setCellColor(clientsTable_, row, 2, VIP_TEXT);
         }
-        clientsTable_->setItem(row, 2, level);
-        clientsTable_->setItem(row, 3, new QTableWidgetItem(toQString(client.getPhone())));
-        clientsTable_->setItem(row, 4, new QTableWidgetItem(toQString(client.getPassport())));
-        auto* total = new QTableWidgetItem;
-        total->setData(Qt::DisplayRole, static_cast<int>(numbers.size()));
-        clientsTable_->setItem(row, 5, total);
-        auto* current = new QTableWidgetItem;
-        current->setData(Qt::DisplayRole, active);
-        clientsTable_->setItem(row, 6, current);
     }
     clientsTable_->setSortingEnabled(true);
     clientsTable_->resizeColumnsToContents();
@@ -409,41 +474,28 @@ void MainWindow::refreshContracts() {
             continue;
         }
 
-        const int row = contractsTable_->rowCount();
-        contractsTable_->insertRow(row);
-        auto* number = new QTableWidgetItem;
-        number->setData(Qt::DisplayRole, static_cast<int>(contract.getNumber()));
-        contractsTable_->setItem(row, 0, number);
-        contractsTable_->setItem(row, 1, new QTableWidgetItem(clientName));
-        contractsTable_->setItem(row, 2, new QTableWidgetItem(equipmentName));
-        contractsTable_->setItem(row, 3, new QTableWidgetItem(toQString(contract.getStartDate().toString())));
-        contractsTable_->setItem(row, 4, new QTableWidgetItem(toQString(contract.getEndDate().toString())));
-        auto* price = new QTableWidgetItem;
-        price->setData(Qt::DisplayRole, contract.getPrice());
-        contractsTable_->setItem(row, 5, price);
-
+        const int row = addRow(contractsTable_);
+        setNumber(contractsTable_, row, 0, static_cast<double>(contract.getNumber()));
+        setText(contractsTable_, row, 1, clientName);
+        setText(contractsTable_, row, 2, equipmentName);
+        setText(contractsTable_, row, 3, toQString(contract.getStartDate().toString()));
+        setText(contractsTable_, row, 4, toQString(contract.getEndDate().toString()));
+        setNumber(contractsTable_, row, 5, contract.getPrice());
         if (contract.isClosed()) {
-            contractsTable_->setItem(row, 6, new QTableWidgetItem(toQString(contract.getReturnDate().toString())));
-            auto* fine = new QTableWidgetItem;
-            fine->setData(Qt::DisplayRole, contract.getFine());
-            contractsTable_->setItem(row, 7, fine);
-            contractsTable_->setItem(row, 8, new QTableWidgetItem("закрыт"));
-            for (int column = 0; column < contractsTable_->columnCount(); ++column) {
-                contractsTable_->item(row, column)->setForeground(QBrush(CLOSED_TEXT));
-            }
+            setText(contractsTable_, row, 6, toQString(contract.getReturnDate().toString()));
+            setNumber(contractsTable_, row, 7, contract.getFine());
+            setText(contractsTable_, row, 8, "закрыт");
+            setRowColor(contractsTable_, row, CLOSED_TEXT);
         } else if (overdue) {
-            contractsTable_->setItem(row, 6, new QTableWidgetItem("—"));
-            contractsTable_->setItem(row, 7, new QTableWidgetItem("—"));
-            contractsTable_->setItem(row, 8, new QTableWidgetItem(
-                QString("просрочен на %1 дн.").arg(contract.overdueDays(now))));
-            for (int column = 0; column < contractsTable_->columnCount(); ++column) {
-                contractsTable_->item(row, column)->setBackground(QBrush(OVERDUE_BACKGROUND));
-                contractsTable_->item(row, column)->setForeground(QBrush(OVERDUE_TEXT));
-            }
+            setText(contractsTable_, row, 6, "—");
+            setText(contractsTable_, row, 7, "—");
+            setText(contractsTable_, row, 8, QString("просрочен на %1 дн.").arg(contract.overdueDays(now)));
+            setRowColor(contractsTable_, row, OVERDUE_TEXT);
+            setRowBackground(contractsTable_, row, OVERDUE_BACKGROUND);
         } else {
-            contractsTable_->setItem(row, 6, new QTableWidgetItem("—"));
-            contractsTable_->setItem(row, 7, new QTableWidgetItem("—"));
-            contractsTable_->setItem(row, 8, new QTableWidgetItem("открыт"));
+            setText(contractsTable_, row, 6, "—");
+            setText(contractsTable_, row, 7, "—");
+            setText(contractsTable_, row, 8, "открыт");
         }
     }
     contractsTable_->setSortingEnabled(true);
@@ -455,22 +507,8 @@ void MainWindow::refreshBookings() {
     bookingsTable_->setSortingEnabled(false);
     bookingsTable_->setRowCount(0);
     for (const Booking& booking : service_->getBookings()) {
-        const int row = bookingsTable_->rowCount();
-        bookingsTable_->insertRow(row);
-        auto* number = new QTableWidgetItem;
-        number->setData(Qt::DisplayRole, static_cast<int>(booking.getNumber()));
-        bookingsTable_->setItem(row, 0, number);
-        bookingsTable_->setItem(row, 1, new QTableWidgetItem(toQString(service_->findClient(booking.getClientId()).getFullName())));
-        bookingsTable_->setItem(row, 2, new QTableWidgetItem(toQString(service_->findEquipment(booking.getEquipmentId()).getName())));
-        bookingsTable_->setItem(row, 3, new QTableWidgetItem(toQString(booking.getStartDate().toString())));
-        bookingsTable_->setItem(row, 4, new QTableWidgetItem(toQString(booking.getEndDate().toString())));
-        auto* price = new QTableWidgetItem;
-        price->setData(Qt::DisplayRole, service_->quotePrice(booking.getClientId(), booking.getEquipmentId(),
-                                                             booking.getStartDate(), booking.getDays()));
-        bookingsTable_->setItem(row, 5, price);
-
         QString status = "активна";
-        QColor color(29, 78, 216);
+        QColor color = BOOKED_TEXT;
         if (booking.getStatus() == BookingStatus::Issued) {
             status = "выдана";
             color = CLOSED_TEXT;
@@ -481,14 +519,23 @@ void MainWindow::refreshBookings() {
             status = "клиент не пришёл";
             color = OVERDUE_TEXT;
         }
-        for (int column = 0; column < 6; ++column) {
-            if (booking.getStatus() != BookingStatus::Active) {
-                bookingsTable_->item(row, column)->setForeground(QBrush(CLOSED_TEXT));
-            }
+        const Client& client = service_->findClient(booking.getClientId());
+        const Equipment& equipment = service_->findEquipment(booking.getEquipmentId());
+        const double price = service_->quotePrice(booking.getClientId(), booking.getEquipmentId(),
+                                                  booking.getStartDate(), booking.getDays());
+
+        const int row = addRow(bookingsTable_);
+        setNumber(bookingsTable_, row, 0, static_cast<double>(booking.getNumber()));
+        setText(bookingsTable_, row, 1, toQString(client.getFullName()));
+        setText(bookingsTable_, row, 2, toQString(equipment.getName()));
+        setText(bookingsTable_, row, 3, toQString(booking.getStartDate().toString()));
+        setText(bookingsTable_, row, 4, toQString(booking.getEndDate().toString()));
+        setNumber(bookingsTable_, row, 5, price);
+        setText(bookingsTable_, row, 6, status);
+        if (!booking.isActive()) {
+            setRowColor(bookingsTable_, row, CLOSED_TEXT);
         }
-        auto* statusItem = new QTableWidgetItem(status);
-        statusItem->setForeground(QBrush(color));
-        bookingsTable_->setItem(row, 6, statusItem);
+        setCellColor(bookingsTable_, row, 6, color);
     }
     bookingsTable_->setSortingEnabled(true);
     bookingsTable_->sortByColumn(3, Qt::AscendingOrder);
@@ -508,17 +555,17 @@ void MainWindow::refreshSummary() {
             ++open;
         }
     }
-    const auto overdue = service_->overdueContracts(today()).size();
+    const int total = static_cast<int>(service_->getInventory().size());
+    const int overdue = static_cast<int>(service_->overdueContracts(today()).size());
 
-    const QString card("<div style='font-size:11px; color:#6b7280;'>%1</div>"
-                       "<div style='font-size:22px; font-weight:600;'>%2</div>");
-    availableCard_->setText(card.arg("Свободно инвентаря")
-                                .arg(QString("%1 из %2").arg(available).arg(service_->getInventory().size())));
-    openCard_->setText(card.arg("Открытых договоров").arg(open));
-    overdueCard_->setText(card.arg("Просрочено").arg(overdue));
-    overdueCard_->setProperty("alert", overdue > 0);
-    overdueCard_->style()->unpolish(overdueCard_);
-    overdueCard_->style()->polish(overdueCard_);
+    availableCard_->setText(cardText("Свободно инвентаря", QString("%1 из %2").arg(available).arg(total)));
+    openCard_->setText(cardText("Открытых договоров", QString::number(open)));
+    overdueCard_->setText(cardText("Просрочено", QString::number(overdue)));
+    if (overdue > 0) {
+        overdueCard_->setStyleSheet("background: #fef2f2; border-color: #fca5a5; color: #991b1b;");
+    } else {
+        overdueCard_->setStyleSheet("");
+    }
 
     statusLabel_->setText(QString("Файл: %1   ·   Клиентов: %2   ·   Сегодня: %3")
                               .arg(fileName_)
@@ -540,28 +587,28 @@ void MainWindow::markChanged() {
     refreshAll();
 }
 
-QString MainWindow::selectedEquipmentId() const {
-    const auto rows = inventoryTable_->selectionModel()->selectedRows();
+QString MainWindow::selectedKey(const QTableWidget* table) {
+    const QModelIndexList rows = table->selectionModel()->selectedRows();
     if (rows.isEmpty()) {
         return QString();
     }
-    return inventoryTable_->item(rows.first().row(), 0)->text();
+    return table->item(rows.first().row(), 0)->text();
+}
+
+QString MainWindow::selectedEquipmentId() const {
+    return selectedKey(inventoryTable_);
+}
+
+QString MainWindow::selectedClientId() const {
+    return selectedKey(clientsTable_);
 }
 
 std::size_t MainWindow::selectedContract() const {
-    const auto rows = contractsTable_->selectionModel()->selectedRows();
-    if (rows.isEmpty()) {
-        return 0;
-    }
-    return static_cast<std::size_t>(contractsTable_->item(rows.first().row(), 0)->data(Qt::DisplayRole).toInt());
+    return selectedKey(contractsTable_).toUInt();
 }
 
 std::size_t MainWindow::selectedBooking() const {
-    const auto rows = bookingsTable_->selectionModel()->selectedRows();
-    if (rows.isEmpty()) {
-        return 0;
-    }
-    return static_cast<std::size_t>(bookingsTable_->item(rows.first().row(), 0)->data(Qt::DisplayRole).toInt());
+    return selectedKey(bookingsTable_).toUInt();
 }
 
 void MainWindow::updateActions() {
@@ -585,23 +632,35 @@ void MainWindow::showBookingMenu(const QPoint& position) {
     menu.exec(bookingsTable_->viewport()->mapToGlobal(position));
 }
 
-void MainWindow::rentEquipment() {
+void MainWindow::openRentDialog(RentMode mode) {
     if (service_->getClients().empty()) {
-        QMessageBox::information(this, "Выдача", "Сначала добавьте хотя бы одного клиента.");
+        QMessageBox::information(this, "Прокат", "Сначала добавьте хотя бы одного клиента.");
         return;
     }
-    RentDialog dialog(*service_, RentMode::Rent, selectedEquipmentId(), this);
+    RentDialog dialog(*service_, mode, selectedEquipmentId(), this);
     if (dialog.exec() != QDialog::Accepted) {
         return;
     }
     try {
-        const std::size_t number = service_->rentEquipment(dialog.getClientId(), dialog.getEquipmentId(),
-                                                           dialog.getStartDate(), dialog.getDays());
-        markChanged();
-        statusBar()->showMessage(QString("Оформлен договор №%1").arg(number), 4000);
+        if (mode == RentMode::Rent) {
+            const std::size_t number = service_->rentEquipment(dialog.getClientId(), dialog.getEquipmentId(),
+                                                               dialog.getStartDate(), dialog.getDays());
+            markChanged();
+            statusBar()->showMessage(QString("Оформлен договор №%1").arg(number), 4000);
+        } else {
+            const std::size_t number = service_->bookEquipment(dialog.getClientId(), dialog.getEquipmentId(),
+                                                               dialog.getStartDate(), dialog.getDays());
+            markChanged();
+            tabs_->setCurrentIndex(3);
+            statusBar()->showMessage(QString("Создана бронь №%1").arg(number), 4000);
+        }
     } catch (const std::exception& error) {
         QMessageBox::warning(this, "Ошибка", error.what());
     }
+}
+
+void MainWindow::rentEquipment() {
+    openRentDialog(RentMode::Rent);
 }
 
 void MainWindow::returnEquipment() {
@@ -609,8 +668,8 @@ void MainWindow::returnEquipment() {
     if (number == 0 || service_->findContract(number).isClosed()) {
         tabs_->setCurrentIndex(2);
         contractFilter_->setCurrentIndex(1);
-        QMessageBox::information(this, "Возврат", "Выберите открытый договор в таблице и нажмите «Принять возврат» "
-                                                  "или дважды щёлкните по строке.");
+        QMessageBox::information(this, "Возврат",
+                                 "Выберите открытый договор в таблице и нажмите «Принять возврат».");
         return;
     }
     ReturnDialog dialog(*service_, number, this);
@@ -627,23 +686,7 @@ void MainWindow::returnEquipment() {
 }
 
 void MainWindow::bookEquipment() {
-    if (service_->getClients().empty()) {
-        QMessageBox::information(this, "Бронирование", "Сначала добавьте хотя бы одного клиента.");
-        return;
-    }
-    RentDialog dialog(*service_, RentMode::Book, selectedEquipmentId(), this);
-    if (dialog.exec() != QDialog::Accepted) {
-        return;
-    }
-    try {
-        const std::size_t number = service_->bookEquipment(dialog.getClientId(), dialog.getEquipmentId(),
-                                                           dialog.getStartDate(), dialog.getDays());
-        markChanged();
-        tabs_->setCurrentIndex(3);
-        statusBar()->showMessage(QString("Создана бронь №%1").arg(number), 4000);
-    } catch (const std::exception& error) {
-        QMessageBox::warning(this, "Ошибка", error.what());
-    }
+    openRentDialog(RentMode::Book);
 }
 
 void MainWindow::issueBooking() {
@@ -663,7 +706,8 @@ void MainWindow::issueBooking() {
     try {
         const std::size_t contract = service_->issueBooking(number);
         markChanged();
-        statusBar()->showMessage(QString("По брони №%1 оформлен договор №%2").arg(number).arg(contract), 4000);
+        const QString message = QString("По брони №%1 оформлен договор №%2").arg(number).arg(contract);
+        statusBar()->showMessage(message, 4000);
     } catch (const std::exception& error) {
         QMessageBox::warning(this, "Ошибка", error.what());
     }
@@ -674,7 +718,8 @@ void MainWindow::cancelBooking() {
     if (number == 0) {
         return;
     }
-    if (QMessageBox::question(this, "Отмена брони", QString("Отменить бронь №%1?").arg(number)) != QMessageBox::Yes) {
+    const QString question = QString("Отменить бронь №%1?").arg(number);
+    if (QMessageBox::question(this, "Отмена брони", question) != QMessageBox::Yes) {
         return;
     }
     try {
@@ -688,6 +733,108 @@ void MainWindow::cancelBooking() {
 void MainWindow::showStatistics() {
     StatisticsDialog dialog(*service_, this);
     dialog.exec();
+}
+
+void MainWindow::addEquipment() {
+    EquipmentDialog dialog(*service_, QString(), this);
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+    try {
+        std::unique_ptr<Equipment> equipment = EquipmentFactory::create(
+            dialog.getType(), dialog.getId(), dialog.getName(), dialog.getPricePerDay(), dialog.getSize());
+        service_->addEquipment(std::move(equipment));
+        markChanged();
+        statusBar()->showMessage("Добавлен инвентарь " + toQString(dialog.getId()), 4000);
+    } catch (const std::exception& error) {
+        QMessageBox::warning(this, "Ошибка", error.what());
+    }
+}
+
+void MainWindow::editEquipment() {
+    const QString id = selectedEquipmentId();
+    if (id.isEmpty()) {
+        QMessageBox::information(this, "Инвентарь", "Выберите инвентарь в таблице.");
+        return;
+    }
+    EquipmentDialog dialog(*service_, id, this);
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+    try {
+        service_->updateEquipment(id.toStdString(), dialog.getName(), dialog.getPricePerDay());
+        markChanged();
+    } catch (const std::exception& error) {
+        QMessageBox::warning(this, "Ошибка", error.what());
+    }
+}
+
+void MainWindow::removeEquipment() {
+    const QString id = selectedEquipmentId();
+    if (id.isEmpty()) {
+        QMessageBox::information(this, "Инвентарь", "Выберите инвентарь в таблице.");
+        return;
+    }
+    if (QMessageBox::question(this, "Удаление", "Удалить инвентарь " + id + "?") != QMessageBox::Yes) {
+        return;
+    }
+    try {
+        service_->removeEquipment(id.toStdString());
+        markChanged();
+    } catch (const RentalError&) {
+        QMessageBox::warning(this, "Удаление", "Нельзя удалить: по инвентарю есть договоры или брони.");
+    }
+}
+
+void MainWindow::addClient() {
+    ClientDialog dialog(*service_, QString(), this);
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+    try {
+        service_->addClient(Client(dialog.getId(), dialog.getFullName(), dialog.getPhone(),
+                                   dialog.getPassport(), dialog.getLevel()));
+        markChanged();
+        statusBar()->showMessage("Добавлен клиент " + toQString(dialog.getFullName()), 4000);
+    } catch (const std::exception& error) {
+        QMessageBox::warning(this, "Ошибка", error.what());
+    }
+}
+
+void MainWindow::editClient() {
+    const QString id = selectedClientId();
+    if (id.isEmpty()) {
+        QMessageBox::information(this, "Клиенты", "Выберите клиента в таблице.");
+        return;
+    }
+    ClientDialog dialog(*service_, id, this);
+    if (dialog.exec() != QDialog::Accepted) {
+        return;
+    }
+    try {
+        service_->updateClient(id.toStdString(), dialog.getFullName(), dialog.getPhone(), dialog.getLevel());
+        markChanged();
+    } catch (const std::exception& error) {
+        QMessageBox::warning(this, "Ошибка", error.what());
+    }
+}
+
+void MainWindow::removeClient() {
+    const QString id = selectedClientId();
+    if (id.isEmpty()) {
+        QMessageBox::information(this, "Клиенты", "Выберите клиента в таблице.");
+        return;
+    }
+    const QString name = toQString(service_->findClient(id.toStdString()).getFullName());
+    if (QMessageBox::question(this, "Удаление", "Удалить клиента " + name + "?") != QMessageBox::Yes) {
+        return;
+    }
+    try {
+        service_->removeClient(id.toStdString());
+        markChanged();
+    } catch (const RentalError&) {
+        QMessageBox::warning(this, "Удаление", "Нельзя удалить клиента, у которого есть договоры или брони.");
+    }
 }
 
 bool MainWindow::loadFile(const QString& fileName) {

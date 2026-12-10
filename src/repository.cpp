@@ -4,10 +4,8 @@
 #include <fstream>
 #include <iomanip>
 #include <stdexcept>
-#include <utility>
 
-Repository::Repository(const std::string& fileName, EquipmentFactory factory)
-    : fileName_(fileName), factory_(std::move(factory)) {
+Repository::Repository(const std::string& fileName) : fileName_(fileName) {
     if (fileName_.empty()) {
         throw RentalError("File name must not be empty");
     }
@@ -106,7 +104,7 @@ void Repository::load(RentalService& service) const {
         if (!(input >> type >> std::quoted(id) >> std::quoted(name) >> pricePerDay >> size)) {
             throw RentalError("Wrong equipment record in file");
         }
-        service.addEquipment(factory_.create(type, id, name, pricePerDay, size));
+        service.addEquipment(EquipmentFactory::create(type, id, name, pricePerDay, size));
     }
 
     const std::size_t clientCount = readHeader(input, "CLIENTS");

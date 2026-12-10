@@ -26,7 +26,12 @@ private:
 
     RentalContract& findContractForChange(std::size_t number);
     Equipment& findEquipmentForChange(const std::string& id);
+    Client& findClientForChange(const std::string& id);
     Booking& findBookingForChange(std::size_t number);
+    bool isEquipmentUsed(const std::string& id) const;
+    bool isClientUsed(const std::string& id) const;
+    bool hasEquipment(const std::string& id) const;
+    bool hasClient(const std::string& id) const;
     void checkPeriodIsFree(const std::string& equipmentId, const Date& startDate, int days,
                            std::size_t ignoredBooking) const;
     std::size_t createContract(const std::string& clientId, const std::string& equipmentId,
@@ -39,7 +44,14 @@ public:
     void addClient(const Client& client);
     void addFinePolicy(std::unique_ptr<FinePolicy> policy);
     void setPriceCalculator(std::unique_ptr<PriceCalculator> calculator);
-    void setClientLevel(const std::string& clientId, ClientLevel level);
+
+    void updateEquipment(const std::string& id, const std::string& name, double pricePerDay);
+    void removeEquipment(const std::string& id);
+    void updateClient(const std::string& id, const std::string& fullName, const std::string& phone,
+                      ClientLevel level);
+    void removeClient(const std::string& id);
+    std::string nextEquipmentId(const std::string& type) const;
+    std::string nextClientId() const;
 
     const Equipment& findEquipment(const std::string& id) const;
     const Client& findClient(const std::string& id) const;
@@ -61,7 +73,6 @@ public:
     void cancelBooking(std::size_t number);
     std::size_t issueBooking(std::size_t number);
     void restoreBooking(const Booking& booking);
-    std::vector<std::size_t> equipmentBookings(const std::string& equipmentId) const;
 
     std::vector<std::size_t> overdueContracts(const Date& today) const;
     std::vector<std::size_t> clientContracts(const std::string& clientId) const;

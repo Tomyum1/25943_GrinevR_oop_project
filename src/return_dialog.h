@@ -18,11 +18,11 @@ private:
     const RentalService& service_;
     std::size_t number_;
 
-    QDateEdit* returnEdit_;
-    QComboBox* damageBox_;
-    QLabel* delayLabel_;
-    QLabel* fineLabel_;
-    QLabel* totalLabel_;
+    QDateEdit* returnEdit_ = nullptr;
+    QComboBox* damageBox_ = nullptr;
+    QLabel* delayLabel_ = nullptr;
+    QLabel* fineLabel_ = nullptr;
+    QLabel* totalLabel_ = nullptr;
 
 private slots:
     void updatePreview();

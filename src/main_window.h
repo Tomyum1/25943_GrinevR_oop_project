@@ -1,5 +1,6 @@
 #pragma once
 
+#include "rent_dialog.h"
 #include "rental_service.h"
 
 #include <QMainWindow>
@@ -23,28 +24,28 @@ private:
     std::unique_ptr<RentalService> service_;
     QString fileName_;
 
-    QTabWidget* tabs_;
-    QTableWidget* inventoryTable_;
-    QTableWidget* clientsTable_;
-    QTableWidget* contractsTable_;
-    QTableWidget* bookingsTable_;
+    QTabWidget* tabs_ = nullptr;
+    QTableWidget* inventoryTable_ = nullptr;
+    QTableWidget* clientsTable_ = nullptr;
+    QTableWidget* contractsTable_ = nullptr;
+    QTableWidget* bookingsTable_ = nullptr;
 
-    QLineEdit* inventorySearch_;
-    QComboBox* typeFilter_;
-    QComboBox* availabilityFilter_;
-    QLineEdit* contractSearch_;
-    QComboBox* contractFilter_;
+    QLineEdit* inventorySearch_ = nullptr;
+    QComboBox* typeFilter_ = nullptr;
+    QComboBox* availabilityFilter_ = nullptr;
+    QLineEdit* contractSearch_ = nullptr;
+    QComboBox* contractFilter_ = nullptr;
 
-    QLabel* availableCard_;
-    QLabel* openCard_;
-    QLabel* overdueCard_;
-    QLabel* statusLabel_;
+    QLabel* availableCard_ = nullptr;
+    QLabel* openCard_ = nullptr;
+    QLabel* overdueCard_ = nullptr;
+    QLabel* statusLabel_ = nullptr;
 
-    QAction* rentAction_;
-    QAction* returnAction_;
-    QAction* bookAction_;
-    QAction* issueAction_;
-    QAction* cancelAction_;
+    QAction* rentAction_ = nullptr;
+    QAction* returnAction_ = nullptr;
+    QAction* bookAction_ = nullptr;
+    QAction* issueAction_ = nullptr;
+    QAction* cancelAction_ = nullptr;
 
     static std::unique_ptr<RentalService> createService();
     static Date today();
@@ -66,9 +67,13 @@ private:
     void markChanged();
     bool askToSave();
 
+    static void setupTable(QTableWidget* table, const QStringList& headers);
+    static QString selectedKey(const QTableWidget* table);
     QString selectedEquipmentId() const;
+    QString selectedClientId() const;
     std::size_t selectedContract() const;
     std::size_t selectedBooking() const;
+    void openRentDialog(RentMode mode);
 
 protected:
     void closeEvent(QCloseEvent* event) override;
@@ -80,6 +85,12 @@ private slots:
     void issueBooking();
     void cancelBooking();
     void showStatistics();
+    void addEquipment();
+    void editEquipment();
+    void removeEquipment();
+    void addClient();
+    void editClient();
+    void removeClient();
     void updateActions();
     void showBookingMenu(const QPoint& position);
     void openFile();

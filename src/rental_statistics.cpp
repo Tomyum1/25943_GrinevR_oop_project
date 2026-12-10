@@ -40,8 +40,7 @@ std::map<std::string, double> RentalStatistics::utilizationByType(const Date& fr
     std::map<std::string, int> itemCount;
     std::map<std::string, int> busyDays;
     for (const auto& item : service_.getInventory()) {
-        ++itemCount[item->getType()];
-        busyDays[item->getType()] += 0;
+        itemCount[item->getType()] += 1;
     }
     for (const RentalContract& contract : service_.getContracts()) {
         const std::string type = service_.findEquipment(contract.getEquipmentId()).getType();

@@ -5,48 +5,32 @@
 #include "skis.h"
 #include "snowboard.h"
 
-#include <utility>
-
-template <typename Type>
-static std::unique_ptr<Equipment> makeEquipment(const std::string& id, const std::string& name,
-                                                double pricePerDay, int size) {
-    return std::make_unique<Type>(id, name, pricePerDay, size);
+std::vector<std::string> EquipmentFactory::getTypes() {
+    return {"bicycle", "skis", "snowboard", "skates"};
 }
 
-EquipmentFactory EquipmentFactory::createDefault() {
-    EquipmentFactory factory;
-    factory.registerType("bicycle", makeEquipment<Bicycle>);
-    factory.registerType("skis", makeEquipment<Skis>);
-    factory.registerType("snowboard", makeEquipment<Snowboard>);
-    factory.registerType("skates", makeEquipment<Skates>);
-    return factory;
-}
-
-void EquipmentFactory::registerType(const std::string& type, Creator creator) {
-    if (type.empty() || !creator) {
-        throw RentalError("Equipment type and creator must not be empty");
+bool EquipmentFactory::hasType(const std::string& type) {
+    for (const std::string& item : getTypes()) {
+        if (item == type) {
+            return true;
+        }
     }
-    creators_[type] = std::move(creator);
-}
-
-bool EquipmentFactory::hasType(const std::string& type) const {
-    return creators_.count(type) != 0;
-}
-
-std::vector<std::string> EquipmentFactory::getTypes() const {
-    std::vector<std::string> types;
-    for (const auto& item : creators_) {
-        types.push_back(item.first);
-    }
-    return types;
+    return false;
 }
 
 std::unique_ptr<Equipment> EquipmentFactory::create(const std::string& type, const std::string& id,
-                                                    const std::string& name, double pricePerDay,
-                                                    int size) const {
-    const auto found = creators_.find(type);
-    if (found == creators_.end()) {
-        throw RentalError("Unknown equipment type: " + type);
+                                                    const std::string& name, double pricePerDay, int size) {
+    if (type == "bicycle") {
+        return std::make_unique<Bicycle>(id, name, pricePerDay, size);
     }
-    return found->second(id, name, pricePerDay, size);
+    if (type == "skis") {
+        return std::make_unique<Skis>(id, name, pricePerDay, size);
+    }
+    if (type == "snowboard") {
+        return std::make_unique<Snowboard>(id, name, pricePerDay, size);
+    }
+    if (type == "skates") {
+        return std::make_unique<Skates>(id, name, pricePerDay, size);
+    }
+    throw RentalError("Unknown equipment type: " + type);
 }

@@ -25,14 +25,14 @@ private:
     const RentalService& service_;
     RentMode mode_;
 
-    QComboBox* clientBox_;
-    QComboBox* equipmentBox_;
-    QDateEdit* startEdit_;
-    QSpinBox* daysBox_;
-    QLabel* endLabel_;
-    QLabel* priceLabel_;
-    QLabel* freeLabel_;
-    QPushButton* okButton_;
+    QComboBox* clientBox_ = nullptr;
+    QComboBox* equipmentBox_ = nullptr;
+    QDateEdit* startEdit_ = nullptr;
+    QSpinBox* daysBox_ = nullptr;
+    QLabel* endLabel_ = nullptr;
+    QLabel* priceLabel_ = nullptr;
+    QLabel* freeLabel_ = nullptr;
+    QPushButton* okButton_ = nullptr;
 
 private slots:
     void updatePreview();

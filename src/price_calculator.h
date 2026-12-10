@@ -24,11 +24,8 @@ public:
 };
 
 class PriceDecorator : public PriceCalculator {
-private:
-    std::unique_ptr<PriceCalculator> inner_;
-
 protected:
-    const PriceCalculator& inner() const;
+    std::unique_ptr<PriceCalculator> inner_;
 
 public:
     explicit PriceDecorator(std::unique_ptr<PriceCalculator> inner);

@@ -46,14 +46,131 @@ void RentalService::setPriceCalculator(std::unique_ptr<PriceCalculator> calculat
     priceCalculator_ = std::move(calculator);
 }
 
-void RentalService::setClientLevel(const std::string& clientId, ClientLevel level) {
-    for (Client& client : clients_) {
-        if (client.getId() == clientId) {
-            client.setLevel(level);
+bool RentalService::isEquipmentUsed(const std::string& id) const {
+    for (const RentalContract& contract : contracts_) {
+        if (contract.getEquipmentId() == id) {
+            return true;
+        }
+    }
+    for (const Booking& booking : bookings_) {
+        if (booking.getEquipmentId() == id) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool RentalService::isClientUsed(const std::string& id) const {
+    for (const RentalContract& contract : contracts_) {
+        if (contract.getClientId() == id) {
+            return true;
+        }
+    }
+    for (const Booking& booking : bookings_) {
+        if (booking.getClientId() == id) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void RentalService::updateEquipment(const std::string& id, const std::string& name, double pricePerDay) {
+    Equipment& equipment = findEquipmentForChange(id);
+    equipment.setPricePerDay(pricePerDay);
+    equipment.setName(name);
+}
+
+void RentalService::removeEquipment(const std::string& id) {
+    findEquipment(id);
+    if (isEquipmentUsed(id)) {
+        throw RentalError("Equipment " + id + " has contracts or bookings");
+    }
+    for (std::size_t index = 0; index < inventory_.size(); ++index) {
+        if (inventory_[index]->getId() == id) {
+            inventory_.erase(inventory_.begin() + index);
             return;
         }
     }
-    throw RentalError("Client " + clientId + " not found");
+}
+
+void RentalService::updateClient(const std::string& id, const std::string& fullName, const std::string& phone,
+                                 ClientLevel level) {
+    Client& client = findClientForChange(id);
+    const Client checked(id, fullName, phone, client.getPassport(), level);
+    client.setFullName(checked.getFullName());
+    client.setPhone(checked.getPhone());
+    client.setLevel(checked.getLevel());
+}
+
+void RentalService::removeClient(const std::string& id) {
+    findClient(id);
+    if (isClientUsed(id)) {
+        throw RentalError("Client " + id + " has contracts or bookings");
+    }
+    for (std::size_t index = 0; index < clients_.size(); ++index) {
+        if (clients_[index].getId() == id) {
+            clients_.erase(clients_.begin() + index);
+            return;
+        }
+    }
+}
+
+static std::string makeId(const std::string& prefix, int number) {
+    std::string digits = std::to_string(number);
+    while (digits.size() < 3) {
+        digits = "0" + digits;
+    }
+    return prefix + "-" + digits;
+}
+
+bool RentalService::hasEquipment(const std::string& id) const {
+    for (const auto& item : inventory_) {
+        if (item->getId() == id) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool RentalService::hasClient(const std::string& id) const {
+    for (const Client& client : clients_) {
+        if (client.getId() == id) {
+            return true;
+        }
+    }
+    return false;
+}
+
+std::string RentalService::nextEquipmentId(const std::string& type) const {
+    std::string prefix = "ITEM";
+    if (type == "bicycle") {
+        prefix = "BIKE";
+    } else if (type == "skis") {
+        prefix = "SKI";
+    } else if (type == "snowboard") {
+        prefix = "SNOW";
+    } else if (type == "skates") {
+        prefix = "SKATE";
+    }
+
+    int number = 1;
+    for (const auto& item : inventory_) {
+        if (item->getType() == type) {
+            ++number;
+        }
+    }
+    while (hasEquipment(makeId(prefix, number))) {
+        ++number;
+    }
+    return makeId(prefix, number);
+}
+
+std::string RentalService::nextClientId() const {
+    int number = static_cast<int>(clients_.size()) + 1;
+    while (hasClient(makeId("CL", number))) {
+        ++number;
+    }
+    return makeId("CL", number);
 }
 
 Equipment& RentalService::findEquipmentForChange(const std::string& id) {
@@ -63,6 +180,15 @@ Equipment& RentalService::findEquipmentForChange(const std::string& id) {
         }
     }
     throw RentalError("Equipment " + id + " not found");
+}
+
+Client& RentalService::findClientForChange(const std::string& id) {
+    for (Client& client : clients_) {
+        if (client.getId() == id) {
+            return client;
+        }
+    }
+    throw RentalError("Client " + id + " not found");
 }
 
 const Equipment& RentalService::findEquipment(const std::string& id) const {
@@ -261,16 +387,6 @@ void RentalService::restoreBooking(const Booking& booking) {
     if (booking.getNumber() > nextBookingNumber_) {
         nextBookingNumber_ = booking.getNumber();
     }
-}
-
-std::vector<std::size_t> RentalService::equipmentBookings(const std::string& equipmentId) const {
-    std::vector<std::size_t> numbers;
-    for (const Booking& booking : bookings_) {
-        if (booking.getEquipmentId() == equipmentId && booking.isActive()) {
-            numbers.push_back(booking.getNumber());
-        }
-    }
-    return numbers;
 }
 
 std::vector<std::size_t> RentalService::overdueContracts(const Date& today) const {

@@ -12,7 +12,8 @@ Booking::Booking(std::size_t number, const std::string& clientId, const std::str
     }
 }
 
-bool Booking::intervalsOverlap(const Date& firstStart, int firstDays, const Date& secondStart, int secondDays) {
+bool Booking::intervalsOverlap(const Date& firstStart, int firstDays,
+                               const Date& secondStart, int secondDays) {
     return firstStart < secondStart.addDays(secondDays) && secondStart < firstStart.addDays(firstDays);
 }
 

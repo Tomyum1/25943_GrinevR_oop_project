@@ -12,22 +12,21 @@
 
 RentDialog::RentDialog(const RentalService& service, RentMode mode, const QString& equipmentId,
                        QWidget* parent)
-    : QDialog(parent), service_(service), mode_(mode), clientBox_(new QComboBox(this)),
-      equipmentBox_(new QComboBox(this)), startEdit_(new QDateEdit(QDate::currentDate(), this)),
-      daysBox_(new QSpinBox(this)), endLabel_(new QLabel(this)), priceLabel_(new QLabel(this)),
-      freeLabel_(new QLabel(this)), okButton_(nullptr) {
+    : QDialog(parent), service_(service), mode_(mode) {
     setWindowTitle(mode_ == RentMode::Rent ? "Оформление выдачи" : "Бронирование");
-    setMinimumWidth(420);
 
+    clientBox_ = new QComboBox(this);
     for (const Client& client : service_.getClients()) {
         clientBox_->addItem(toQString(client.getFullName()) + "  (" + levelTitle(client.getLevel()) + ")",
                             toQString(client.getId()));
     }
+
+    equipmentBox_ = new QComboBox(this);
     for (const auto& item : service_.getInventory()) {
         if (mode_ == RentMode::Book || item->isAvailable()) {
-            equipmentBox_->addItem(typeTitle(item->getType()) + ": " + toQString(item->getName()) +
-                                       "  [" + toQString(item->getId()) + "]",
-                                   toQString(item->getId()));
+            const QString id = toQString(item->getId());
+            const QString name = toQString(item->getName());
+            equipmentBox_->addItem(typeTitle(item->getType()) + ": " + name + "  [" + id + "]", id);
         }
     }
     const int selected = equipmentBox_->findData(equipmentId);
@@ -35,12 +34,18 @@ RentDialog::RentDialog(const RentalService& service, RentMode mode, const QStrin
         equipmentBox_->setCurrentIndex(selected);
     }
 
+    startEdit_ = new QDateEdit(QDate::currentDate(), this);
     startEdit_->setCalendarPopup(true);
     startEdit_->setDisplayFormat("dd.MM.yyyy");
+    daysBox_ = new QSpinBox(this);
     daysBox_->setRange(1, 90);
     daysBox_->setValue(1);
     daysBox_->setSuffix(" дн.");
+    endLabel_ = new QLabel(this);
+    priceLabel_ = new QLabel(this);
     priceLabel_->setObjectName("priceLabel");
+    freeLabel_ = new QLabel(this);
+    freeLabel_->setObjectName("errorLabel");
     freeLabel_->setWordWrap(true);
     if (mode_ == RentMode::Book) {
         startEdit_->setDate(QDate::currentDate().addDays(1));
@@ -66,6 +71,8 @@ RentDialog::RentDialog(const RentalService& service, RentMode mode, const QStrin
     auto* layout = new QVBoxLayout(this);
     layout->addLayout(form);
     layout->addWidget(buttons);
+    setMinimumWidth(420);
+    adjustSize();
 
     connect(clientBox_, &QComboBox::currentIndexChanged, this, &RentDialog::updatePreview);
     connect(equipmentBox_, &QComboBox::currentIndexChanged, this, &RentDialog::updatePreview);
@@ -95,8 +102,7 @@ void RentDialog::updatePreview() {
 
     const bool free = service_.isFree(getEquipmentId(), getStartDate(), getDays());
     okButton_->setEnabled(free);
-    freeLabel_->setText(free ? "" : "<span style='color:#b91c1c;'>На эти даты инвентарь уже занят "
-                                    "или забронирован.</span>");
+    freeLabel_->setText(free ? "" : "На эти даты инвентарь уже занят или забронирован.");
 }
 
 std::string RentDialog::getClientId() const {

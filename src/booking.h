@@ -25,7 +25,8 @@ public:
     Booking(std::size_t number, const std::string& clientId, const std::string& equipmentId,
             const Date& startDate, int days, BookingStatus status = BookingStatus::Active);
 
-    static bool intervalsOverlap(const Date& firstStart, int firstDays, const Date& secondStart, int secondDays);
+    static bool intervalsOverlap(const Date& firstStart, int firstDays,
+                                 const Date& secondStart, int secondDays);
 
     std::size_t getNumber() const;
     const std::string& getClientId() const;

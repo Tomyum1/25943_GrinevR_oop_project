@@ -109,3 +109,44 @@ TEST_F(ServiceTest, IncomeIncludesFines) {
 
     EXPECT_DOUBLE_EQ(service.totalIncome(), 4480.0 + 1200.0 + 1000.0);
 }
+
+TEST_F(ServiceTest, EquipmentCanBeChanged) {
+    service.updateEquipment("BIKE-001", "City bike", 450.0);
+
+    EXPECT_EQ(service.findEquipment("BIKE-001").getName(), "City bike");
+    EXPECT_DOUBLE_EQ(service.findEquipment("BIKE-001").getPricePerDay(), 450.0);
+    EXPECT_THROW(service.updateEquipment("BIKE-001", "Other", -1.0), std::invalid_argument);
+    EXPECT_EQ(service.findEquipment("BIKE-001").getName(), "City bike");
+    EXPECT_THROW(service.updateEquipment("NONE", "Other", 100.0), RentalError);
+}
+
+TEST_F(ServiceTest, ClientCanBeChanged) {
+    service.updateClient("CL-1", "Ivanov Ivan Petrovich", "8 913 000 11 22", ClientLevel::Loyal);
+
+    const Client& client = service.findClient("CL-1");
+    EXPECT_EQ(client.getFullName(), "Ivanov Ivan Petrovich");
+    EXPECT_EQ(client.getPhone(), "+79130001122");
+    EXPECT_EQ(client.getLevel(), ClientLevel::Loyal);
+    EXPECT_THROW(service.updateClient("CL-1", "Other", "123", ClientLevel::Vip), std::invalid_argument);
+    EXPECT_EQ(service.findClient("CL-1").getFullName(), "Ivanov Ivan Petrovich");
+}
+
+TEST_F(ServiceTest, UsedRecordsCannotBeRemoved) {
+    service.rentEquipment("CL-1", "BIKE-001", Date(1, 12, 2026), 3);
+
+    EXPECT_THROW(service.removeEquipment("BIKE-001"), RentalError);
+    EXPECT_THROW(service.removeClient("CL-1"), RentalError);
+    service.removeEquipment("SKI-001");
+    service.removeClient("CL-2");
+    EXPECT_EQ(service.getInventory().size(), 1u);
+    EXPECT_EQ(service.getClients().size(), 1u);
+    EXPECT_THROW(service.findClient("CL-2"), RentalError);
+}
+
+TEST_F(ServiceTest, NextIdsContinueNumbering) {
+    EXPECT_EQ(service.nextEquipmentId("bicycle"), "BIKE-002");
+    EXPECT_EQ(service.nextEquipmentId("snowboard"), "SNOW-001");
+    EXPECT_EQ(service.nextClientId(), "CL-003");
+    service.addClient(Client(service.nextClientId(), "Sidorov", "89139876543", "5019445566"));
+    EXPECT_EQ(service.nextClientId(), "CL-004");
+}

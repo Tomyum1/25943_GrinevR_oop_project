@@ -10,31 +10,33 @@
 #include <QVBoxLayout>
 
 ReturnDialog::ReturnDialog(const RentalService& service, std::size_t number, QWidget* parent)
-    : QDialog(parent), service_(service), number_(number),
-      returnEdit_(new QDateEdit(QDate::currentDate(), this)), damageBox_(new QComboBox(this)),
-      delayLabel_(new QLabel(this)), fineLabel_(new QLabel(this)), totalLabel_(new QLabel(this)) {
+    : QDialog(parent), service_(service), number_(number) {
     const RentalContract& contract = service_.findContract(number_);
     const Client& client = service_.findClient(contract.getClientId());
     const Equipment& equipment = service_.findEquipment(contract.getEquipmentId());
 
     setWindowTitle(QString("Возврат по договору №%1").arg(number_));
-    setMinimumWidth(420);
 
+    returnEdit_ = new QDateEdit(QDate::currentDate(), this);
     returnEdit_->setCalendarPopup(true);
     returnEdit_->setDisplayFormat("dd.MM.yyyy");
     returnEdit_->setMinimumDate(toQDate(contract.getStartDate()));
 
+    damageBox_ = new QComboBox(this);
     damageBox_->addItem("Без повреждений", static_cast<int>(Damage::None));
     damageBox_->addItem("Незначительные повреждения", static_cast<int>(Damage::Minor));
     damageBox_->addItem("Серьёзные повреждения", static_cast<int>(Damage::Major));
+    delayLabel_ = new QLabel(this);
+    fineLabel_ = new QLabel(this);
     fineLabel_->setObjectName("fineLabel");
+    totalLabel_ = new QLabel(this);
     totalLabel_->setObjectName("priceLabel");
 
     auto* form = new QFormLayout;
     form->addRow("Клиент:", new QLabel(toQString(client.getFullName()), this));
     form->addRow("Инвентарь:", new QLabel(toQString(equipment.getName()), this));
-    form->addRow("Период:", new QLabel(toQString(contract.getStartDate().toString() + " – " +
-                                                 contract.getEndDate().toString()), this));
+    const std::string period = contract.getStartDate().toString() + " – " + contract.getEndDate().toString();
+    form->addRow("Период:", new QLabel(toQString(period), this));
     form->addRow("Стоимость проката:", new QLabel(money(contract.getPrice()), this));
     form->addRow("Дата возврата:", returnEdit_);
     form->addRow("Состояние:", damageBox_);
@@ -51,6 +53,8 @@ ReturnDialog::ReturnDialog(const RentalService& service, std::size_t number, QWi
     auto* layout = new QVBoxLayout(this);
     layout->addLayout(form);
     layout->addWidget(buttons);
+    setMinimumWidth(420);
+    adjustSize();
 
     connect(returnEdit_, &QDateEdit::dateChanged, this, &ReturnDialog::updatePreview);
     connect(damageBox_, &QComboBox::currentIndexChanged, this, &ReturnDialog::updatePreview);

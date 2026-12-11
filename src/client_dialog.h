@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file client_dialog.h
+/// @brief Dialog for adding and editing a client.
+
 #include "rental_service.h"
 
 #include <QDialog>
@@ -12,6 +15,7 @@ class QLabel;
 class QLineEdit;
 class QPushButton;
 
+/// @brief Dialog for a new client or for changing an existing one.
 class ClientDialog : public QDialog {
     Q_OBJECT
 
@@ -30,11 +34,20 @@ private slots:
     void checkInput();
 
 public:
+    /// @brief Creates the dialog.
+    /// @param service Service with the data.
+    /// @param clientId Client to change, empty for a new client.
+    /// @param parent Parent widget.
     ClientDialog(const RentalService& service, const QString& clientId, QWidget* parent = nullptr);
 
+    /// @return Client number.
     std::string getId() const;
+    /// @return Entered full name.
     std::string getFullName() const;
+    /// @return Entered phone.
     std::string getPhone() const;
+    /// @return Entered passport.
     std::string getPassport() const;
+    /// @return Selected level.
     ClientLevel getLevel() const;
 };

@@ -1,6 +1,5 @@
 #include "main_window.h"
 #include "price_calculator.h"
-#include "bicycle.h"
 #include "client_dialog.h"
 #include "equipment_dialog.h"
 #include "equipment_factory.h"
@@ -9,16 +8,14 @@
 #include "rental_error.h"
 #include "repository.h"
 #include "return_dialog.h"
-#include "skates.h"
-#include "skis.h"
-#include "snowboard.h"
 #include "statistics_dialog.h"
 
 #include <QAction>
 #include <QBrush>
-#include <QCloseEvent>
 #include <QColor>
 #include <QComboBox>
+#include <QCoreApplication>
+#include <QDir>
 #include <QFileDialog>
 #include <QFrame>
 #include <QHBoxLayout>
@@ -30,6 +27,8 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QSize>
+#include <QStandardPaths>
 #include <QStatusBar>
 #include <QStyle>
 #include <QTabWidget>
@@ -83,14 +82,14 @@ static void setRowBackground(QTableWidget* table, int row, const QColor& color) 
 }
 
 static QString cardText(const QString& title, const QString& value) {
-    return "<div style='font-size:11px; color:#6b7280;'>" + title + "</div>"
-           "<div style='font-size:22px; font-weight:600;'>" + value + "</div>";
+    return "<div style='font-size:14px; color:#6b7280;'>" + title + "</div>"
+           "<div style='font-size:28px; font-weight:600;'>" + value + "</div>";
 }
 
 MainWindow::MainWindow(QWidget* parent)
-    : QMainWindow(parent), service_(createService()), fileName_("rental_data.txt") {
-    setWindowTitle("Прокат спортивного инвентаря [*]");
-    resize(1180, 680);
+    : QMainWindow(parent), service_(createService()), fileName_(dataFileName()) {
+    setWindowTitle("Прокат спортивного инвентаря");
+    resize(1400, 860);
 
     createActions();
 
@@ -102,8 +101,8 @@ MainWindow::MainWindow(QWidget* parent)
 
     auto* central = new QWidget(this);
     auto* layout = new QVBoxLayout(central);
-    layout->setContentsMargins(12, 12, 12, 6);
-    layout->setSpacing(10);
+    layout->setContentsMargins(16, 16, 16, 8);
+    layout->setSpacing(14);
     layout->addWidget(createSummary());
     layout->addWidget(tabs_);
     setCentralWidget(central);
@@ -112,8 +111,11 @@ MainWindow::MainWindow(QWidget* parent)
     statusBar()->addWidget(statusLabel_);
 
     if (!loadFile(fileName_)) {
-        fillDemoData();
-        refreshAll();
+        if (loadFile(demoFileName())) {
+            saveData();
+        } else {
+            refreshAll();
+        }
     }
     connect(tabs_, &QTabWidget::currentChanged, this, &MainWindow::updateActions);
     updateActions();
@@ -142,6 +144,7 @@ void MainWindow::setupTable(QTableWidget* table, const QStringList& headers) {
     table->setSortingEnabled(true);
     table->horizontalHeader()->setStretchLastSection(true);
     table->verticalHeader()->setVisible(false);
+    table->verticalHeader()->setDefaultSectionSize(36);
 }
 
 QWidget* MainWindow::createInventoryTab() {
@@ -296,12 +299,13 @@ void MainWindow::createActions() {
     rentAction_->setShortcut(QKeySequence("Ctrl+R"));
     returnAction_ = new QAction(appStyle->standardIcon(QStyle::SP_ArrowBack), "Принять возврат", this);
     returnAction_->setShortcut(QKeySequence("Ctrl+B"));
-    auto* openAction = new QAction(appStyle->standardIcon(QStyle::SP_DialogOpenButton), "Открыть...", this);
+    QIcon openIcon = appStyle->standardIcon(QStyle::SP_DialogOpenButton);
+    auto* openAction = new QAction(openIcon, "Открыть из файла...", this);
     openAction->setShortcut(QKeySequence::Open);
-    auto* saveAction = new QAction(appStyle->standardIcon(QStyle::SP_DialogSaveButton), "Сохранить", this);
-    saveAction->setShortcut(QKeySequence::Save);
-    auto* saveAsAction = new QAction("Сохранить как...", this);
-    saveAsAction->setShortcut(QKeySequence::SaveAs);
+    QIcon exportIcon = appStyle->standardIcon(QStyle::SP_DialogSaveButton);
+    auto* exportAction = new QAction(exportIcon, "Сохранить копию...", this);
+    exportAction->setShortcut(QKeySequence::Save);
+    auto* demoAction = new QAction("Загрузить демо-данные", this);
     auto* exitAction = new QAction("Выход", this);
     exitAction->setShortcut(QKeySequence::Quit);
 
@@ -323,14 +327,14 @@ void MainWindow::createActions() {
     connect(cancelAction_, &QAction::triggered, this, &MainWindow::cancelBooking);
     connect(statisticsAction, &QAction::triggered, this, &MainWindow::showStatistics);
     connect(openAction, &QAction::triggered, this, &MainWindow::openFile);
-    connect(saveAction, &QAction::triggered, this, &MainWindow::saveFile);
-    connect(saveAsAction, &QAction::triggered, this, &MainWindow::saveFileAs);
+    connect(exportAction, &QAction::triggered, this, &MainWindow::exportFile);
+    connect(demoAction, &QAction::triggered, this, &MainWindow::loadDemo);
     connect(exitAction, &QAction::triggered, this, &QWidget::close);
 
     QMenu* fileMenu = menuBar()->addMenu("&Файл");
     fileMenu->addAction(openAction);
-    fileMenu->addAction(saveAction);
-    fileMenu->addAction(saveAsAction);
+    fileMenu->addAction(exportAction);
+    fileMenu->addAction(demoAction);
     fileMenu->addSeparator();
     fileMenu->addAction(exitAction);
     QMenu* rentMenu = menuBar()->addMenu("&Прокат");
@@ -346,46 +350,12 @@ void MainWindow::createActions() {
     QToolBar* toolBar = addToolBar("Действия");
     toolBar->setMovable(false);
     toolBar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    toolBar->setIconSize(QSize(24, 24));
     toolBar->addAction(rentAction_);
     toolBar->addAction(returnAction_);
     toolBar->addAction(bookAction_);
     toolBar->addSeparator();
     toolBar->addAction(statisticsAction);
-}
-
-void MainWindow::fillDemoData() {
-    service_->addEquipment(std::make_unique<Bicycle>("BIKE-001", "Stels Navigator 500", 600.0, 20));
-    service_->addEquipment(std::make_unique<Bicycle>("BIKE-002", "Forward Sporting 2.0", 500.0, 18));
-    service_->addEquipment(std::make_unique<Skis>("SKI-001", "Fischer RC4", 800.0, 170));
-    service_->addEquipment(std::make_unique<Skis>("SKI-002", "Atomic Redster", 750.0, 160));
-    service_->addEquipment(std::make_unique<Snowboard>("SNOW-001", "Burton Ripcord", 900.0, 155));
-    service_->addEquipment(std::make_unique<Skates>("SKATE-001", "Bauer X-LP", 300.0, 42));
-    service_->addEquipment(std::make_unique<Skates>("SKATE-002", "CCM Tacks", 350.0, 39));
-
-    service_->addClient(Client("CL-001", "Иванов Иван Петрович", "8 (913) 123-45-67", "5012 345678",
-                               ClientLevel::Vip));
-    service_->addClient(Client("CL-002", "Петрова Мария Сергеевна", "+7 923 765 43 21", "5015 112233",
-                               ClientLevel::Loyal));
-    service_->addClient(Client("CL-003", "Сидоров Алексей Олегович", "89139876543", "5019 445566"));
-
-    const Date now = today();
-    for (int month = 1; month < now.getMonth(); ++month) {
-        const Date start(1, month, now.getYear());
-        const std::size_t old = service_->rentEquipment("CL-003", "BIKE-002", start, 3 + month);
-        service_->returnEquipment(old, start.addDays(3 + month));
-        const std::size_t skates = service_->rentEquipment("CL-002", "SKATE-002", start.addDays(10), 2);
-        service_->returnEquipment(skates, start.addDays(12));
-    }
-    const std::size_t returned = service_->rentEquipment("CL-001", "SKI-001", now.addDays(-20), 7);
-    service_->returnEquipment(returned, now.addDays(-11));
-    service_->rentEquipment("CL-002", "BIKE-001", now.addDays(-1), 3);
-    service_->rentEquipment("CL-001", "SKATE-001", now.addDays(-10), 5);
-    service_->rentEquipment("CL-003", "SNOW-001", now, 2);
-
-    service_->bookEquipment("CL-003", "SNOW-001", now.addDays(3), 5);
-    service_->bookEquipment("CL-002", "SKI-001", now.addDays(10), 7);
-    const std::size_t cancelled = service_->bookEquipment("CL-001", "BIKE-002", now.addDays(5), 2);
-    service_->cancelBooking(cancelled);
 }
 
 void MainWindow::refreshInventory() {
@@ -487,14 +457,14 @@ void MainWindow::refreshContracts() {
             setText(contractsTable_, row, 8, "закрыт");
             setRowColor(contractsTable_, row, CLOSED_TEXT);
         } else if (overdue) {
-            setText(contractsTable_, row, 6, "—");
-            setText(contractsTable_, row, 7, "—");
+            setText(contractsTable_, row, 6, "-");
+            setText(contractsTable_, row, 7, "-");
             setText(contractsTable_, row, 8, QString("просрочен на %1 дн.").arg(contract.overdueDays(now)));
             setRowColor(contractsTable_, row, OVERDUE_TEXT);
             setRowBackground(contractsTable_, row, OVERDUE_BACKGROUND);
         } else {
-            setText(contractsTable_, row, 6, "—");
-            setText(contractsTable_, row, 7, "—");
+            setText(contractsTable_, row, 6, "-");
+            setText(contractsTable_, row, 7, "-");
             setText(contractsTable_, row, 8, "открыт");
         }
     }
@@ -567,7 +537,7 @@ void MainWindow::refreshSummary() {
         overdueCard_->setStyleSheet("");
     }
 
-    statusLabel_->setText(QString("Файл: %1   ·   Клиентов: %2   ·   Сегодня: %3")
+    statusLabel_->setText(QString("Данные: %1   ·   Клиентов: %2   ·   Сегодня: %3")
                               .arg(fileName_)
                               .arg(service_->getClients().size())
                               .arg(QDate::currentDate().toString("dd.MM.yyyy")));
@@ -583,8 +553,8 @@ void MainWindow::refreshAll() {
 }
 
 void MainWindow::markChanged() {
-    setWindowModified(true);
     refreshAll();
+    saveData();
 }
 
 QString MainWindow::selectedKey(const QTableWidget* table) {
@@ -837,13 +807,21 @@ void MainWindow::removeClient() {
     }
 }
 
+QString MainWindow::dataFileName() {
+    const QString folder = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    QDir().mkpath(folder);
+    return folder + "/rental_data.txt";
+}
+
+QString MainWindow::demoFileName() {
+    return QCoreApplication::applicationDirPath() + "/demo/rental_demo.txt";
+}
+
 bool MainWindow::loadFile(const QString& fileName) {
     try {
         std::unique_ptr<RentalService> loaded = createService();
         Repository(fileName.toStdString()).load(*loaded);
         service_ = std::move(loaded);
-        fileName_ = fileName;
-        setWindowModified(false);
         refreshAll();
         return true;
     } catch (const std::exception&) {
@@ -851,59 +829,53 @@ bool MainWindow::loadFile(const QString& fileName) {
     }
 }
 
-bool MainWindow::askToSave() {
-    if (!isWindowModified()) {
-        return true;
+void MainWindow::saveData() {
+    try {
+        Repository(fileName_.toStdString()).save(*service_);
+    } catch (const std::exception& error) {
+        QMessageBox::warning(this, "Ошибка сохранения", error.what());
     }
-    const auto answer = QMessageBox::question(this, "Несохранённые изменения", "Сохранить изменения в файл?",
-                                              QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel);
-    if (answer == QMessageBox::Save) {
-        return saveFile();
-    }
-    return answer == QMessageBox::Discard;
 }
 
-void MainWindow::closeEvent(QCloseEvent* event) {
-    if (askToSave()) {
-        event->accept();
-    } else {
-        event->ignore();
-    }
+bool MainWindow::confirmReplace() {
+    const QString question = "Текущие данные будут заменены. Продолжить?";
+    return QMessageBox::question(this, "Замена данных", question) == QMessageBox::Yes;
 }
 
 void MainWindow::openFile() {
-    if (!askToSave()) {
-        return;
-    }
-    const QString fileName = QFileDialog::getOpenFileName(this, "Открыть файл данных", fileName_,
+    const QString fileName = QFileDialog::getOpenFileName(this, "Открыть файл данных", QString(),
                                                           "Текстовые файлы (*.txt);;Все файлы (*)");
-    if (fileName.isEmpty()) {
+    if (fileName.isEmpty() || !confirmReplace()) {
         return;
     }
-    if (!loadFile(fileName)) {
+    if (loadFile(fileName)) {
+        saveData();
+    } else {
         QMessageBox::warning(this, "Ошибка", "Не удалось загрузить файл " + fileName);
     }
 }
 
-bool MainWindow::saveFile() {
+void MainWindow::exportFile() {
+    const QString fileName = QFileDialog::getSaveFileName(this, "Сохранить копию данных", "rental_data.txt",
+                                                          "Текстовые файлы (*.txt);;Все файлы (*)");
+    if (fileName.isEmpty()) {
+        return;
+    }
     try {
-        Repository(fileName_.toStdString()).save(*service_);
-        setWindowModified(false);
-        statusBar()->showMessage("Сохранено в " + fileName_, 3000);
-        return true;
+        Repository(fileName.toStdString()).save(*service_);
+        statusBar()->showMessage("Копия сохранена в " + fileName, 4000);
     } catch (const std::exception& error) {
         QMessageBox::warning(this, "Ошибка", error.what());
-        return false;
     }
 }
 
-bool MainWindow::saveFileAs() {
-    const QString fileName = QFileDialog::getSaveFileName(this, "Сохранить файл данных", fileName_,
-                                                          "Текстовые файлы (*.txt);;Все файлы (*)");
-    if (fileName.isEmpty()) {
-        return false;
+void MainWindow::loadDemo() {
+    if (!confirmReplace()) {
+        return;
     }
-    fileName_ = fileName;
-    refreshSummary();
-    return saveFile();
+    if (loadFile(demoFileName())) {
+        saveData();
+    } else {
+        QMessageBox::warning(this, "Ошибка", "Не найден файл демо-данных " + demoFileName());
+    }
 }

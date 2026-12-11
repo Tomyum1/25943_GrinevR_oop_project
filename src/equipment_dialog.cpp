@@ -61,7 +61,7 @@ EquipmentDialog::EquipmentDialog(const RentalService& service, const QString& eq
     auto* layout = new QVBoxLayout(this);
     layout->addLayout(form);
     layout->addWidget(buttons);
-    setMinimumWidth(380);
+    setMinimumWidth(480);
     adjustSize();
 
     connect(typeBox_, &QComboBox::currentIndexChanged, this, &EquipmentDialog::updateType);

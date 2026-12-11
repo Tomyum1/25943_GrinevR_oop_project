@@ -69,7 +69,7 @@ ClientDialog::ClientDialog(const RentalService& service, const QString& clientId
     auto* layout = new QVBoxLayout(this);
     layout->addLayout(form);
     layout->addWidget(buttons);
-    setMinimumWidth(400);
+    setMinimumWidth(500);
     adjustSize();
 
     connect(nameEdit_, &QLineEdit::textChanged, this, &ClientDialog::checkInput);

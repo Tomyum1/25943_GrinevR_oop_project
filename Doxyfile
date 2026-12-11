@@ -1,0 +1,17 @@
+PROJECT_NAME           = "Sport Rental"
+PROJECT_BRIEF          = "Sports equipment rental system"
+OUTPUT_DIRECTORY       = docs
+OUTPUT_LANGUAGE        = English
+INPUT                  = src README.md
+FILE_PATTERNS          = *.h
+USE_MDFILE_AS_MAINPAGE = README.md
+RECURSIVE              = NO
+EXTRACT_ALL            = NO
+EXTRACT_PRIVATE        = NO
+JAVADOC_AUTOBRIEF      = NO
+GENERATE_HTML          = YES
+GENERATE_LATEX         = NO
+HAVE_DOT               = NO
+CLASS_GRAPH            = YES
+QUIET                  = YES
+WARN_IF_UNDOCUMENTED   = YES

@@ -6,3 +6,4 @@
 CMakeUserPresets.json
 *.user
 rental_data.txt
+**/docs/

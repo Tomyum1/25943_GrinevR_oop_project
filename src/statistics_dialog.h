@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file statistics_dialog.h
+/// @brief Window with charts.
+
 #include "rental_service.h"
 #include "rental_statistics.h"
 
@@ -10,6 +13,7 @@ class QChartView;
 class QLabel;
 class QSpinBox;
 
+/// @brief Window with income and usage charts.
 class StatisticsDialog : public QDialog {
     Q_OBJECT
 
@@ -31,5 +35,8 @@ private slots:
     void refresh();
 
 public:
+    /// @brief Creates the window and draws the charts for the current year.
+    /// @param service Service with the data.
+    /// @param parent Parent widget.
     explicit StatisticsDialog(const RentalService& service, QWidget* parent = nullptr);
 };

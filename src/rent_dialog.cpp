@@ -71,7 +71,7 @@ RentDialog::RentDialog(const RentalService& service, RentMode mode, const QStrin
     auto* layout = new QVBoxLayout(this);
     layout->addLayout(form);
     layout->addWidget(buttons);
-    setMinimumWidth(420);
+    setMinimumWidth(520);
     adjustSize();
 
     connect(clientBox_, &QComboBox::currentIndexChanged, this, &RentDialog::updatePreview);
@@ -85,7 +85,7 @@ void RentDialog::updatePreview() {
     endLabel_->setText(startEdit_->date().addDays(daysBox_->value()).toString("dd.MM.yyyy"));
     if (clientBox_->count() == 0 || equipmentBox_->count() == 0) {
         okButton_->setEnabled(false);
-        priceLabel_->setText("—");
+        priceLabel_->setText("-");
         freeLabel_->setText("Нет подходящего инвентаря или клиентов.");
         return;
     }

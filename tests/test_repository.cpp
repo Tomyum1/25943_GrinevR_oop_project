@@ -114,3 +114,14 @@ TEST(OutputTest, OperatorsPrintObjects) {
     EXPECT_NE(output.str().find("05.03.2026|"), std::string::npos);
     EXPECT_NE(output.str().find("Type: bicycle"), std::string::npos);
 }
+
+TEST(DemoDataTest, DemoFileIsLoaded) {
+    RentalService service;
+    Repository(DEMO_FILE).load(service);
+
+    EXPECT_EQ(service.getInventory().size(), 7u);
+    EXPECT_EQ(service.getClients().size(), 3u);
+    EXPECT_EQ(service.getContracts().size(), 26u);
+    EXPECT_EQ(service.getBookings().size(), 3u);
+    EXPECT_FALSE(service.findEquipment("SNOW-001").isAvailable());
+}

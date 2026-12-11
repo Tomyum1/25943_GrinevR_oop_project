@@ -35,7 +35,7 @@ ReturnDialog::ReturnDialog(const RentalService& service, std::size_t number, QWi
     auto* form = new QFormLayout;
     form->addRow("Клиент:", new QLabel(toQString(client.getFullName()), this));
     form->addRow("Инвентарь:", new QLabel(toQString(equipment.getName()), this));
-    const std::string period = contract.getStartDate().toString() + " – " + contract.getEndDate().toString();
+    const std::string period = contract.getStartDate().toString() + " - " + contract.getEndDate().toString();
     form->addRow("Период:", new QLabel(toQString(period), this));
     form->addRow("Стоимость проката:", new QLabel(money(contract.getPrice()), this));
     form->addRow("Дата возврата:", returnEdit_);
@@ -53,7 +53,7 @@ ReturnDialog::ReturnDialog(const RentalService& service, std::size_t number, QWi
     auto* layout = new QVBoxLayout(this);
     layout->addLayout(form);
     layout->addWidget(buttons);
-    setMinimumWidth(420);
+    setMinimumWidth(520);
     adjustSize();
 
     connect(returnEdit_, &QDateEdit::dateChanged, this, &ReturnDialog::updatePreview);

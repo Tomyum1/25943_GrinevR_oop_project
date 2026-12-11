@@ -32,6 +32,8 @@ target_link_libraries(
     GTest::gtest_main
 )
 
+target_compile_definitions(rental_tests PRIVATE DEMO_FILE="${PROJECT_SOURCE_DIR}/demo/rental_demo.txt")
+
 include(GoogleTest)
 
 gtest_discover_tests(rental_tests DISCOVERY_TIMEOUT 30)

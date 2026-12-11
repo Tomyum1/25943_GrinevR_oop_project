@@ -21,7 +21,7 @@
 StatisticsDialog::StatisticsDialog(const RentalService& service, QWidget* parent)
     : QDialog(parent), service_(service) {
     setWindowTitle("Статистика проката");
-    resize(1000, 760);
+    resize(1200, 860);
 
     yearBox_ = new QSpinBox(this);
     yearBox_->setRange(2000, 2100);

@@ -1,5 +1,8 @@
 #pragma once
 
+/// @file main_window.h
+/// @brief Main window of the application.
+
 #include "rent_dialog.h"
 #include "rental_service.h"
 
@@ -17,6 +20,9 @@ class QPoint;
 class QTableWidget;
 class QTabWidget;
 
+/// @brief Main window: toolbar, summary cards and tabs with tables.
+/// The window shows the data of RentalService and calls its methods.
+/// After every change the data is saved to the local data file.
 class MainWindow : public QMainWindow {
     Q_OBJECT
 
@@ -56,7 +62,6 @@ private:
     QWidget* createBookingsTab();
     QWidget* createSummary();
     void createActions();
-    void fillDemoData();
 
     void refreshInventory();
     void refreshClients();
@@ -65,7 +70,10 @@ private:
     void refreshSummary();
     void refreshAll();
     void markChanged();
-    bool askToSave();
+    void saveData();
+    bool confirmReplace();
+    static QString dataFileName();
+    static QString demoFileName();
 
     static void setupTable(QTableWidget* table, const QStringList& headers);
     static QString selectedKey(const QTableWidget* table);
@@ -74,9 +82,6 @@ private:
     std::size_t selectedContract() const;
     std::size_t selectedBooking() const;
     void openRentDialog(RentMode mode);
-
-protected:
-    void closeEvent(QCloseEvent* event) override;
 
 private slots:
     void rentEquipment();
@@ -94,11 +99,15 @@ private slots:
     void updateActions();
     void showBookingMenu(const QPoint& position);
     void openFile();
-    bool saveFile();
-    bool saveFileAs();
+    void exportFile();
+    void loadDemo();
 
 public:
+    /// @brief Creates the window and loads the saved data.
+    /// If there is no saved data yet, the demo data is loaded.
     explicit MainWindow(QWidget* parent = nullptr);
 
+    /// @brief Loads data from a file instead of the current data.
+    /// @return False if the file cannot be read.
     bool loadFile(const QString& fileName);
 };

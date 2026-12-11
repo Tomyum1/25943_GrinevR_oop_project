@@ -45,6 +45,7 @@ if(BUILD_GUI)
         src/equipment_dialog.cpp
         src/client_dialog.cpp)
     target_link_libraries(rental_app PRIVATE rental_library Qt6::Widgets Qt6::Charts)
+    file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/demo" DESTINATION "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}")
 endif()
 
 option(BUILD_TESTS "Build GoogleTest tests" ON)
